@@ -1,6 +1,8 @@
 (function (global) {
   'use strict';
 
+  const TAP_SLOP_PX = 8;
+
   function attachInteractions(world) {
     const THREE = global.THREE;
     const dom = world.domElement;
@@ -10,8 +12,14 @@
     const floorPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 
     const activePointers = new Map();
+    let draftHandler = null;
     let panMode = false;
     let mode = null;
+    let downX = 0;
+    let downY = 0;
+    let downButton = 0;
+    let downShift = false;
+    let movedDist = 0;
     let lastX = 0;
     let lastY = 0;
     let lastPinchDist = 0;
@@ -30,10 +38,21 @@
       };
     }
 
+    function isDraftingActive() {
+      return Boolean(draftHandler && draftHandler.isActive && draftHandler.isActive());
+    }
+
     function updateCursorState(isPanning) {
       if (!container) return;
-      container.classList.toggle('pan-cursor', panMode || world.getViewMode() !== '3d');
+      const drafting = isDraftingActive() && !panMode;
+      container.classList.toggle('draft-cursor', drafting);
+      container.classList.toggle('pan-cursor', !drafting && (panMode || world.getViewMode() !== '3d'));
       container.classList.toggle('is-panning', Boolean(isPanning));
+    }
+
+    function setDraftHandler(handler) {
+      draftHandler = handler || null;
+      updateCursorState(mode === 'pan');
     }
 
     function setPanMode(enabled) {
@@ -77,10 +96,18 @@
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (activePointers.size === 1) {
-        lastX = e.clientX;
-        lastY = e.clientY;
-        mode = shouldPan(e) ? 'pan' : 'orbit';
-        updateCursorState(mode === 'pan');
+        downX = lastX = e.clientX;
+        downY = lastY = e.clientY;
+        downButton = e.button;
+        downShift = e.shiftKey;
+        movedDist = 0;
+        if (isDraftingActive() && !panMode && e.button === 0 && !e.shiftKey) {
+          mode = 'draft-candidate';
+          updateCursorState(false);
+        } else {
+          mode = shouldPan(e) ? 'pan' : 'orbit';
+          updateCursorState(mode === 'pan');
+        }
       } else if (activePointers.size === 2) {
         mode = 'pinch-pan';
         const metrics = getTouchMetrics();
@@ -94,7 +121,13 @@
     }
 
     function onPointerMove(e) {
-      if (!activePointers.has(e.pointerId)) return;
+      if (!activePointers.has(e.pointerId)) {
+        if (isDraftingActive() && !panMode && draftHandler.handleHover) {
+          draftHandler.handleHover(e.clientX, e.clientY);
+        }
+        return;
+      }
+
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (mode === 'pinch-pan' && activePointers.size >= 2) {
@@ -111,6 +144,7 @@
           lastPinchDist = metrics.dist;
           lastMidX = metrics.midX;
           lastMidY = metrics.midY;
+          if (isDraftingActive() && draftHandler.refresh) draftHandler.refresh();
         }
         return;
       }
@@ -119,6 +153,19 @@
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
+      movedDist = Math.max(movedDist, Math.hypot(e.clientX - downX, e.clientY - downY));
+
+      if (mode === 'draft-candidate') {
+        if (isDraftingActive() && draftHandler.handleHover) {
+          draftHandler.handleHover(e.clientX, e.clientY);
+        }
+        if (movedDist > TAP_SLOP_PX && e.pointerType === 'mouse' && world.getViewMode() === '3d') {
+          mode = 'orbit';
+          world.orbitBy(dx * 0.0065, dy * 0.0065);
+          if (isDraftingActive() && draftHandler.refresh) draftHandler.refresh();
+        }
+        return;
+      }
 
       if (mode === 'orbit') {
         if (e.shiftKey) {
@@ -126,13 +173,22 @@
         } else {
           world.orbitBy(dx * 0.0065, dy * 0.0065);
         }
+        if (isDraftingActive() && draftHandler.refresh) draftHandler.refresh();
       } else if (mode === 'pan') {
         world.panByScreenDelta(dx, dy);
+        if (isDraftingActive() && draftHandler.refresh) draftHandler.refresh();
       }
     }
 
     function onPointerUp(e) {
+      const wasCandidate = mode === 'draft-candidate' && activePointers.size === 1;
+      const isTap = movedDist <= TAP_SLOP_PX && downButton === 0 && !downShift;
       activePointers.delete(e.pointerId);
+
+      if (wasCandidate && isTap && isDraftingActive() && !panMode && draftHandler.handleTap) {
+        draftHandler.handleTap(e.clientX, e.clientY);
+      }
+
       if (activePointers.size === 0) {
         mode = null;
         updateCursorState(false);
@@ -149,6 +205,7 @@
       e.preventDefault();
       const factor = e.deltaY > 0 ? 1.1 : 0.9;
       world.zoomBy(factor);
+      if (isDraftingActive() && draftHandler.refresh) draftHandler.refresh();
     }
 
     function onContextMenu(e) {
@@ -165,6 +222,7 @@
 
     return {
       raycastFloorMm: raycastFloorMm,
+      setDraftHandler: setDraftHandler,
       setPanMode: setPanMode,
       isPanMode: isPanMode,
       syncCursor: () => updateCursorState(mode === 'pan'),

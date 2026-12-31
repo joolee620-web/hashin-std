@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.2.6';
+  const APP_VERSION = 'v0.3.0';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window'];
   const REF_FACES = ['inner', 'center'];
@@ -110,7 +110,7 @@
       id: w.id,
       p1: { x: toNum(p1.x, 0), y: toNum(p1.y, 0) },
       p2: { x: toNum(p2.x, 0), y: toNum(p2.y, 0) },
-      thicknessMm: toPosNum(w.thicknessMm, 100),
+      thicknessMm: toPosNum(w.thicknessMm, 120),
       heightMm: toPosNum(w.heightMm, 2400),
       referenceFace: REF_FACES.indexOf(w.referenceFace) >= 0 ? w.referenceFace : 'inner',
       zoneIds: dedupeStrings(w.zoneIds),

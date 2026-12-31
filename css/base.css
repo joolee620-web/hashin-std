@@ -208,5 +208,50 @@ button { cursor: pointer; appearance: none; -webkit-appearance: none; background
   .menu-drawer { top: calc(92px + var(--safe-top)); right: calc(10px + var(--safe-right)); }
   .bottom-bar { bottom: calc(10px + var(--safe-bottom)); left: calc(10px + var(--safe-left)); right: calc(10px + var(--safe-right)); }
   .axis-readout, .nav-hint { font-size: 10px; padding: 4px 8px; }
-  .toast { bottom: calc(82px + var(--safe-bottom)); }
+  .wall-draft-bar { left: 50%; transform: translateX(-50%); bottom: calc(74px + var(--safe-bottom)); }
+  .toast { bottom: calc(114px + var(--safe-bottom)); }
+}
+
+.viewport.draft-cursor canvas { cursor: crosshair; }
+
+.wall-dim-pill {
+  position: fixed; z-index: 22; pointer-events: none;
+  transform: translate(-50%, -100%);
+  padding: 4px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: #f8fafc; background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.36);
+  box-shadow: var(--shadow-glass); white-space: nowrap;
+}
+
+.wall-draft-bar {
+  position: fixed; z-index: 18;
+  left: calc(12px + var(--safe-left));
+  bottom: calc(50px + var(--safe-bottom));
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 6px; border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-glass);
+}
+.wall-draft-bar[hidden] { display: none; }
+.wall-len-wrap {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 500; color: var(--text-secondary);
+  padding-left: 4px; white-space: nowrap;
+}
+.wall-len-input { width: 66px; height: 26px; font-size: 11.5px; }
+.wall-bar-btn {
+  height: 26px; padding: 0 9px; border-radius: var(--radius-sm);
+  font-size: 11px; font-weight: 500; color: var(--text-primary);
+  background: rgba(30, 41, 59, 0.72); border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.wall-bar-btn:hover { background: var(--bg-panel-hover); border-color: var(--border-strong); }
+.wall-bar-btn.primary { background: rgba(226, 232, 240, 0.18); border-color: var(--border-strong); }
+
+@media (max-width: 600px) {
+  .wall-draft-bar { left: 50%; transform: translateX(-50%); bottom: calc(74px + var(--safe-bottom)); }
+  .toast { bottom: calc(120px + var(--safe-bottom)); }
 }

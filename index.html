@@ -17,7 +17,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.2.6</span>
+          <span class="brand-ver">v0.3.0</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -86,6 +86,14 @@
     </aside>
 
     <input type="file" id="jsonFileInput" accept=".json,application/json" hidden>
+    <div id="wallDimPill" class="wall-dim-pill" hidden aria-live="polite"></div>
+    <div id="wallDraftBar" class="wall-draft-bar" hidden aria-label="벽 작도 제어">
+      <label class="wall-len-wrap" for="wallLengthInput">길이
+        <input type="text" id="wallLengthInput" class="cad-inline-input wall-len-input" placeholder="mm" aria-label="벽 길이 (mm)">
+      </label>
+      <button type="button" id="wallUndoBtn" class="wall-bar-btn">되돌리기</button>
+      <button type="button" id="wallDoneBtn" class="wall-bar-btn primary">완료</button>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <footer class="bottom-bar" aria-label="상태 표시줄">
@@ -112,12 +120,13 @@
   <script src="./hardware/ble_bosch.js"></script>
   <script src="./engine/world.js"></script>
   <script src="./engine/geometry.js"></script>
+  <script src="./engine/wall_draft.js"></script>
   <script src="./engine/interact.js"></script>
   <script src="./ui/input_cad.js"></script>
   <script src="./ui/tool_rail.js"></script>
   <script src="./ui/menu.js"></script>
   <script src="./ui/shell.js"></script>
   <!-- Removable test script -->
-  <script src="./dev/quick_size_test.js?v=0.2.6"></script>
+  <script src="./dev/quick_size_test.js?v=0.3.0"></script>
 </body>
 </html>

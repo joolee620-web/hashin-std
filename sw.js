@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.2.6';
+const CACHE_NAME = 'hashin-std-v0.3.0';
 
 const CORE_ASSETS = [
   './',
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   './hardware/ble_bosch.js',
   './engine/world.js',
   './engine/geometry.js',
+  './engine/wall_draft.js',
   './engine/interact.js',
   './ui/input_cad.js',
   './ui/tool_rail.js',

@@ -22,7 +22,23 @@
     });
   }
 
-  function updateAppModeUI(appMode, activeTool) {
+  function updateWallDraftBar(appMode, activeTool, wallDrafter) {
+    const bar = document.getElementById('wallDraftBar');
+    if (!bar) return;
+    const show = appMode === 'measure' && activeTool === 'wall';
+    bar.hidden = !show;
+    const undoBtn = document.getElementById('wallUndoBtn');
+    if (undoBtn) {
+      undoBtn.disabled = !global.HashinState.getSnapshot().canUndo;
+    }
+    if (!show && wallDrafter && wallDrafter.hasStartPoint()) {
+      wallDrafter.endChain(true);
+    } else if (show && wallDrafter) {
+      wallDrafter.refresh();
+    }
+  }
+
+  function updateAppModeUI(appMode, activeTool, wallDrafter) {
     const root = document.getElementById('app');
     if (root) root.dataset.appMode = appMode;
 
@@ -41,11 +57,14 @@
         global.HashinState.setActiveTool(toolId);
         if (toolId === 'select' || toolId === 'orbit') {
           showToast(label + ' 도구 활성');
+        } else if (toolId === 'wall') {
+          showToast('벽 그리기 · 시작점 탭 후 치수 입력 또는 끝점 탭');
         } else {
-          showToast(label + ' · 준비됨 (v0.3.0 작도 연결 예정)');
+          showToast(label + ' · 준비됨');
         }
       });
     }
+    updateWallDraftBar(appMode, activeTool, wallDrafter);
   }
 
   function syncBleDot(status) {
@@ -90,10 +109,21 @@
 
     let world = null;
     let interact = null;
+    let wallDrafter = null;
 
     try {
       world = global.HashinWorld.createWorld(viewport);
       interact = global.HashinInteract.attachInteractions(world);
+      if (global.HashinWallDraft) {
+        wallDrafter = global.HashinWallDraft.createWallDrafter(world, interact, {
+          showToast: showToast,
+          onStateChange: () => {
+            const s = global.HashinState.getSnapshot();
+            updateWallDraftBar(s.appMode, s.activeTool, wallDrafter);
+          }
+        });
+        interact.setDraftHandler(wallDrafter);
+      }
     } catch (err) {
       world = createFallbackWorld(viewport);
       showToast('WebGL 비활성 환경 — 메뉴 모드로 실행됩니다.');
@@ -112,11 +142,44 @@
     const savedAppMode = global.HashinStorage.loadAppMode();
     global.HashinState.setAppMode(savedAppMode);
     const snap0 = global.HashinState.getSnapshot();
-    updateAppModeUI(snap0.appMode, snap0.activeTool);
+    updateAppModeUI(snap0.appMode, snap0.activeTool, wallDrafter);
     if (typeof world.setGridVisible === 'function') {
       world.setGridVisible(global.HashinStorage.loadGridVisible());
     }
     if (interact) interact.syncCursor();
+
+    const lenInput = document.getElementById('wallLengthInput');
+    if (lenInput && global.HashinInputCad) {
+      global.HashinInputCad.bindTwoTapMmInput(lenInput, {
+        min: 10,
+        max: 999999,
+        onCommit: (mm) => {
+          if (wallDrafter && wallDrafter.hasStartPoint()) {
+            wallDrafter.commitLengthMm(mm);
+          } else {
+            showToast('먼저 시작점을 탭하세요');
+          }
+        }
+      });
+    }
+
+    const wallUndoBtn = document.getElementById('wallUndoBtn');
+    if (wallUndoBtn) {
+      wallUndoBtn.addEventListener('click', () => {
+        if (global.HashinState.undo()) {
+          showToast('이전 벽 되돌리기');
+          if (wallDrafter) wallDrafter.refresh();
+        }
+      });
+    }
+
+    const wallDoneBtn = document.getElementById('wallDoneBtn');
+    if (wallDoneBtn) {
+      wallDoneBtn.addEventListener('click', () => {
+        if (wallDrafter) wallDrafter.endChain(false);
+        global.HashinState.setActiveTool('select');
+      });
+    }
 
     document.querySelectorAll('.mode-btn[data-app-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -124,7 +187,8 @@
         global.HashinState.setAppMode(mode);
         global.HashinStorage.saveAppMode(mode);
         const s = global.HashinState.getSnapshot();
-        updateAppModeUI(s.appMode, s.activeTool);
+        updateAppModeUI(s.appMode, s.activeTool, wallDrafter);
+        if (interact) interact.syncCursor();
       });
     });
 
@@ -136,6 +200,7 @@
         world.setViewMode(mode);
         updateViewButtons(mode);
         if (interact) interact.syncCursor();
+        if (wallDrafter) wallDrafter.refresh();
       });
     });
 
@@ -168,20 +233,28 @@
     }
 
     global.HashinState.subscribe((snapshot, reason) => {
-      if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo') {
+      if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo' || reason === 'restore') {
         if (!world.isFallback) global.HashinGeometry.syncDocument(world, snapshot.doc);
-        if (reason !== 'reset') global.HashinStorage.saveDocument(snapshot.doc);
+        if (reason !== 'reset' && reason !== 'restore') global.HashinStorage.saveDocument(snapshot.doc);
+        if (reason === 'reset' && wallDrafter) wallDrafter.endChain(true);
+        updateWallDraftBar(snapshot.appMode, snapshot.activeTool, wallDrafter);
       }
       if (reason === 'view') updateViewButtons(snapshot.viewMode);
-      if (reason === 'tool' || reason === 'appMode') updateAppModeUI(snapshot.appMode, snapshot.activeTool);
+      if (reason === 'tool' || reason === 'appMode') {
+        updateAppModeUI(snapshot.appMode, snapshot.activeTool, wallDrafter);
+        if (interact) interact.syncCursor();
+      }
       if (reason === 'ble') syncBleDot(snapshot.bleStatus);
     });
 
     global.HashinMenu.initMenu({ world: world, showToast: showToast });
-    global.addEventListener('resize', () => world.resize());
+    global.addEventListener('resize', () => {
+      world.resize();
+      if (wallDrafter) wallDrafter.refresh();
+    });
     if (!world.isFallback) global.HashinGeometry.syncDocument(world, global.HashinState.getSnapshot().doc);
 
-    global.HashinApp = { world: world, interact: interact, version: global.HashinSchema.APP_VERSION };
+    global.HashinApp = { world: world, interact: interact, wallDrafter: wallDrafter, version: global.HashinSchema.APP_VERSION };
     registerServiceWorker();
   }
 
