@@ -5,30 +5,17 @@
   const KEY_DOC = STORAGE_PREFIX + 'document';
   const KEY_VIEW = STORAGE_PREFIX + 'view_mode';
   const KEY_APP_MODE = STORAGE_PREFIX + 'app_mode';
+  const KEY_GRID = STORAGE_PREFIX + 'grid';
+  const KEY_FULLSCREEN = STORAGE_PREFIX + 'fullscreen';
 
   function readRaw(key) {
-    try {
-      return global.localStorage.getItem(key);
-    } catch (err) {
-      return null;
-    }
+    try { return global.localStorage.getItem(key); } catch (err) { return null; }
   }
-
   function writeRaw(key, value) {
-    try {
-      global.localStorage.setItem(key, value);
-      return true;
-    } catch (err) {
-      return false;
-    }
+    try { global.localStorage.setItem(key, value); return true; } catch (err) { return false; }
   }
-
   function removeRaw(key) {
-    try {
-      global.localStorage.removeItem(key);
-    } catch (err) {
-      // ignore storage errors
-    }
+    try { global.localStorage.removeItem(key); } catch (err) {}
   }
 
   function saveDocument(doc) {
@@ -36,39 +23,43 @@
     if (!res.valid) return false;
     return writeRaw(KEY_DOC, JSON.stringify(res.document));
   }
-
   function loadDocument() {
     const raw = readRaw(KEY_DOC);
     if (!raw) return null;
     try {
-      const parsed = JSON.parse(raw);
-      const res = global.HashinSchema.validateDocument(parsed);
+      const res = global.HashinSchema.validateDocument(JSON.parse(raw));
       return res.valid ? res.document : null;
-    } catch (err) {
-      return null;
-    }
+    } catch (err) { return null; }
   }
 
   function saveViewMode(mode) {
-    if (mode === 'plan' || mode === 'elevation' || mode === '3d') {
-      writeRaw(KEY_VIEW, mode);
-    }
+    if (mode === 'plan' || mode === 'elevation' || mode === '3d') writeRaw(KEY_VIEW, mode);
   }
-
   function loadViewMode() {
     const v = readRaw(KEY_VIEW);
     return (v === 'plan' || v === 'elevation' || v === '3d') ? v : '3d';
   }
 
   function saveAppMode(mode) {
-    if (mode === 'measure' || mode === 'meeting') {
-      writeRaw(KEY_APP_MODE, mode);
-    }
+    if (mode === 'measure' || mode === 'meeting') writeRaw(KEY_APP_MODE, mode);
+  }
+  function loadAppMode() {
+    return readRaw(KEY_APP_MODE) === 'meeting' ? 'meeting' : 'measure';
   }
 
-  function loadAppMode() {
-    const v = readRaw(KEY_APP_MODE);
-    return v === 'meeting' ? 'meeting' : 'measure';
+  function saveGridVisible(visible) {
+    writeRaw(KEY_GRID, visible ? '1' : '0');
+  }
+  function loadGridVisible() {
+    const v = readRaw(KEY_GRID);
+    return v === null ? true : v !== '0';
+  }
+
+  function saveFullscreenPref(enabled) {
+    writeRaw(KEY_FULLSCREEN, enabled ? '1' : '0');
+  }
+  function loadFullscreenPref() {
+    return readRaw(KEY_FULLSCREEN) === '1';
   }
 
   function clearAll() {
@@ -76,15 +67,12 @@
       const toRemove = [];
       for (let i = 0; i < global.localStorage.length; i += 1) {
         const key = global.localStorage.key(i);
-        if (key && key.indexOf(STORAGE_PREFIX) === 0) {
-          toRemove.push(key);
-        }
+        if (key && key.indexOf(STORAGE_PREFIX) === 0) toRemove.push(key);
       }
-      toRemove.forEach((key) => removeRaw(key));
+      toRemove.forEach(removeRaw);
     } catch (err) {
-      removeRaw(KEY_DOC);
-      removeRaw(KEY_VIEW);
-      removeRaw(KEY_APP_MODE);
+      removeRaw(KEY_DOC); removeRaw(KEY_VIEW); removeRaw(KEY_APP_MODE);
+      removeRaw(KEY_GRID); removeRaw(KEY_FULLSCREEN);
     }
   }
 
@@ -105,27 +93,16 @@
 
   function parseJsonText(text) {
     let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch (err) {
+    try { parsed = JSON.parse(text); } catch (err) {
       return { valid: false, errors: ['JSON 구문을 해석할 수 없습니다.'], document: null };
     }
     return global.HashinSchema.validateDocument(parsed);
   }
 
   global.HashinStorage = {
-    STORAGE_PREFIX,
-    KEY_DOC,
-    KEY_VIEW,
-    KEY_APP_MODE,
-    saveDocument,
-    loadDocument,
-    saveViewMode,
-    loadViewMode,
-    saveAppMode,
-    loadAppMode,
-    clearAll,
-    exportJsonFile,
-    parseJsonText
+    STORAGE_PREFIX, KEY_DOC, KEY_VIEW, KEY_APP_MODE, KEY_GRID, KEY_FULLSCREEN,
+    saveDocument, loadDocument, saveViewMode, loadViewMode,
+    saveAppMode, loadAppMode, saveGridVisible, loadGridVisible,
+    saveFullscreenPref, loadFullscreenPref, clearAll, exportJsonFile, parseJsonText
   };
 })(window);

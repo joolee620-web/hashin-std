@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.2.5';
+  const APP_VERSION = 'v0.2.6';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window'];
   const REF_FACES = ['inner', 'center'];

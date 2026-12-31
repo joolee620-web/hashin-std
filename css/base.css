@@ -208,4 +208,5 @@ button { cursor: pointer; appearance: none; -webkit-appearance: none; background
   .menu-drawer { top: calc(92px + var(--safe-top)); right: calc(10px + var(--safe-right)); }
   .bottom-bar { bottom: calc(10px + var(--safe-bottom)); left: calc(10px + var(--safe-left)); right: calc(10px + var(--safe-right)); }
   .axis-readout, .nav-hint { font-size: 10px; padding: 4px 8px; }
+  .toast { bottom: calc(82px + var(--safe-bottom)); }
 }

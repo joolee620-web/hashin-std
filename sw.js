@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.2.5';
+const CACHE_NAME = 'hashin-std-v0.2.6';
 
 const CORE_ASSETS = [
   './',
@@ -18,7 +18,8 @@ const CORE_ASSETS = [
   './ui/input_cad.js',
   './ui/tool_rail.js',
   './ui/menu.js',
-  './ui/shell.js'
+  './ui/shell.js',
+  './dev/quick_size_test.js' // removable test script
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,10 +1,38 @@
 (function (global) {
   'use strict';
 
+  function updateToggleBadge(id, isOn) {
+    const badge = document.getElementById(id);
+    if (!badge) return;
+    badge.textContent = isOn ? 'ON' : 'OFF';
+    badge.className = 'menu-badge' + (isOn ? ' on' : '');
+  }
+
+  function requestFsSafe() {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el && typeof el.requestFullscreen === 'function') {
+        const p = el.requestFullscreen();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (err) {}
+  }
+
+  function exitFsSafe() {
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+        const p = document.exitFullscreen();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (err) {}
+  }
+
   function initMenu(ctx) {
     const toggleBtn = document.getElementById('menuToggleBtn');
     const drawer = document.getElementById('appMenu');
     const btnBle = document.getElementById('btnBleConnect');
+    const btnGrid = document.getElementById('btnGridToggle');
+    const btnFs = document.getElementById('btnFullscreenToggle');
     const btnImport = document.getElementById('btnJsonImport');
     const btnExport = document.getElementById('btnJsonExport');
     const btnFit = document.getElementById('btnCameraFit');
@@ -13,6 +41,19 @@
 
     if (!toggleBtn || !drawer) return null;
 
+    let gridVisible = global.HashinStorage.loadGridVisible();
+    let fsEnabled = global.HashinStorage.loadFullscreenPref();
+    updateToggleBadge('gridToggleBadge', gridVisible);
+    updateToggleBadge('fullscreenToggleBadge', fsEnabled);
+
+    if (fsEnabled && !document.fullscreenElement) {
+      document.addEventListener('pointerdown', () => {
+        if (global.HashinStorage.loadFullscreenPref() && !document.fullscreenElement) {
+          requestFsSafe();
+        }
+      }, { once: true, capture: true });
+    }
+
     function setOpen(open) {
       const next = Boolean(open);
       drawer.hidden = !next;
@@ -20,24 +61,10 @@
       global.HashinState.setMenuOpen(next);
     }
 
-    toggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setOpen(drawer.hidden);
-    });
-
-    drawer.addEventListener('click', (e) => {
-      e.stopPropagation();
-    });
-
-    document.addEventListener('click', () => {
-      if (!drawer.hidden) setOpen(false);
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !drawer.hidden) {
-        setOpen(false);
-      }
-    });
+    toggleBtn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(drawer.hidden); });
+    drawer.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => { if (!drawer.hidden) setOpen(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) setOpen(false); });
 
     if (btnBle) {
       btnBle.addEventListener('click', () => {
@@ -49,13 +76,35 @@
       });
     }
 
-    if (btnImport && fileInput) {
-      btnImport.addEventListener('click', () => {
-        fileInput.value = '';
-        fileInput.click();
-        setOpen(false);
+    if (btnGrid) {
+      btnGrid.addEventListener('click', () => {
+        gridVisible = !gridVisible;
+        global.HashinStorage.saveGridVisible(gridVisible);
+        if (ctx.world && typeof ctx.world.setGridVisible === 'function') {
+          ctx.world.setGridVisible(gridVisible);
+        }
+        updateToggleBadge('gridToggleBadge', gridVisible);
+        ctx.showToast(gridVisible ? '그리드 표시 ON' : '그리드 표시 OFF');
       });
+    }
 
+    if (btnFs) {
+      btnFs.addEventListener('click', () => {
+        fsEnabled = !fsEnabled;
+        global.HashinStorage.saveFullscreenPref(fsEnabled);
+        updateToggleBadge('fullscreenToggleBadge', fsEnabled);
+        if (fsEnabled) {
+          requestFsSafe();
+          ctx.showToast('전체화면 모드 ON');
+        } else {
+          exitFsSafe();
+          ctx.showToast('전체화면 모드 OFF');
+        }
+      });
+    }
+
+    if (btnImport && fileInput) {
+      btnImport.addEventListener('click', () => { fileInput.value = ''; fileInput.click(); setOpen(false); });
       fileInput.addEventListener('change', () => {
         const file = fileInput.files && fileInput.files[0];
         if (!file) return;
@@ -70,17 +119,14 @@
           global.HashinStorage.saveDocument(parsed.document);
           ctx.showToast('JSON을 불러왔습니다.');
         };
-        reader.onerror = () => {
-          ctx.showToast('파일을 읽을 수 없습니다.');
-        };
+        reader.onerror = () => ctx.showToast('파일을 읽을 수 없습니다.');
         reader.readAsText(file, 'utf-8');
       });
     }
 
     if (btnExport) {
       btnExport.addEventListener('click', () => {
-        const snap = global.HashinState.getSnapshot();
-        global.HashinStorage.exportJsonFile(snap.doc);
+        global.HashinStorage.exportJsonFile(global.HashinState.getSnapshot().doc);
         ctx.showToast('JSON 내보내기가 완료되었습니다.');
         setOpen(false);
       });
@@ -99,6 +145,12 @@
         global.HashinStorage.clearAll();
         global.HashinState.resetDocument();
         ctx.world.resetCamera();
+        gridVisible = true;
+        fsEnabled = false;
+        if (ctx.world && typeof ctx.world.setGridVisible === 'function') ctx.world.setGridVisible(true);
+        updateToggleBadge('gridToggleBadge', true);
+        updateToggleBadge('fullscreenToggleBadge', false);
+        exitFsSafe();
         ctx.showToast('모든 데이터를 초기화했습니다.');
         setOpen(false);
       });
@@ -107,7 +159,5 @@
     return { setOpen: setOpen };
   }
 
-  global.HashinMenu = {
-    initMenu: initMenu
-  };
+  global.HashinMenu = { initMenu: initMenu };
 })(window);

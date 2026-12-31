@@ -17,7 +17,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.2.5</span>
+          <span class="brand-ver">v0.2.6</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -56,6 +56,15 @@
           <span>Bosch GLM 50-27 CG 연결</span>
         </span>
         <span id="bleMenuBadge" class="menu-badge">연결</span>
+      </button>
+      <div class="menu-sep" role="separator"></div>
+      <button type="button" class="menu-item" id="btnGridToggle">
+        <span>그리드 표시</span>
+        <span id="gridToggleBadge" class="menu-badge on">ON</span>
+      </button>
+      <button type="button" class="menu-item" id="btnFullscreenToggle">
+        <span>전체화면 모드</span>
+        <span id="fullscreenToggleBadge" class="menu-badge">OFF</span>
       </button>
       <div class="menu-sep" role="separator"></div>
       <button type="button" class="menu-item" id="btnJsonImport">
@@ -108,5 +117,7 @@
   <script src="./ui/tool_rail.js"></script>
   <script src="./ui/menu.js"></script>
   <script src="./ui/shell.js"></script>
+  <!-- Removable test script -->
+  <script src="./dev/quick_size_test.js?v=0.2.6"></script>
 </body>
 </html>

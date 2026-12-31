@@ -4,7 +4,7 @@
   "description": "하신 스튜디오 3D 공간 설계 스튜디오",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "any",
   "background_color": "#0b0f17",
   "theme_color": "#0b0f17",

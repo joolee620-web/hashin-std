@@ -4,6 +4,10 @@
   const DEG2RAD = Math.PI / 180;
   const MIN_POLAR = 1 * DEG2RAD;
   const MAX_POLAR = 179 * DEG2RAD;
+  const GRID_MAJOR = 1000;
+  const GRID_MINOR = 500;
+  const GRID_SPAN = 48000;
+  const GRID_CHUNK = 8000;
 
   const DEFAULT_3D = {
     theta: 42 * DEG2RAD,
@@ -34,19 +38,15 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0f17);
-    scene.fog = new THREE.Fog(0x0b0f17, 24000, 62000);
+    scene.fog = new THREE.Fog(0x0b0f17, 18000, 44000);
 
-    const perspCamera = new THREE.PerspectiveCamera(42, width / height, 50, 120000);
+    const perspCamera = new THREE.PerspectiveCamera(42, width / height, 50, 140000);
     perspCamera.up.set(0, 0, 1);
 
     const orthoHalf = 5600;
     const orthoCamera = new THREE.OrthographicCamera(
-      -orthoHalf * (width / height),
-      orthoHalf * (width / height),
-      orthoHalf,
-      -orthoHalf,
-      10,
-      120000
+      -orthoHalf * (width / height), orthoHalf * (width / height),
+      orthoHalf, -orthoHalf, 10, 140000
     );
 
     const worldState = {
@@ -57,26 +57,32 @@
       radius: DEFAULT_3D.radius,
       orthoHalf: orthoHalf,
       target: new THREE.Vector3(0, 0, 0),
+      gridVisible: true,
       animId: 0
     };
 
-    const gridGroup = buildFloorGrid(THREE, 24000, 1000, 500);
+    const gridGroup = buildInfiniteFloorGrid(THREE, GRID_SPAN, GRID_MAJOR, GRID_MINOR);
     const axesGroup = buildOriginAxes(THREE, 9000, 6000);
     const entityGroup = new THREE.Group();
     entityGroup.name = 'entities';
-
     scene.add(gridGroup);
     scene.add(axesGroup);
     scene.add(entityGroup);
 
-    const ambient = new THREE.AmbientLight(0xdbeafe, 0.72);
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
     const sun = new THREE.DirectionalLight(0xf8fafc, 0.8);
     sun.position.set(8000, -7000, 14000);
-    scene.add(ambient);
     scene.add(sun);
 
     let rafId = 0;
     let disposed = false;
+
+    function syncGridPosition() {
+      const gx = Math.floor(worldState.target.x / GRID_MAJOR) * GRID_MAJOR;
+      const gy = Math.floor(worldState.target.y / GRID_MAJOR) * GRID_MAJOR;
+      gridGroup.position.set(gx, gy, 0);
+      gridGroup.visible = worldState.gridVisible;
+    }
 
     function updateOrthoFrustum(w, h) {
       const aspect = Math.max(w, 1) / Math.max(h, 1);
@@ -103,18 +109,18 @@
         orthoCamera.updateProjectionMatrix();
         worldState.activeCamera = orthoCamera;
       } else {
-        const phi = Math.min(MAX_POLAR, Math.max(MIN_POLAR, worldState.phi));
-        worldState.phi = phi;
-        const sinP = Math.sin(phi);
+        worldState.phi = Math.min(MAX_POLAR, Math.max(MIN_POLAR, worldState.phi));
+        const sinP = Math.sin(worldState.phi);
         const x = t.x + worldState.radius * sinP * Math.cos(worldState.theta);
         const y = t.y - worldState.radius * sinP * Math.sin(worldState.theta);
-        const z = t.z + worldState.radius * Math.cos(phi);
+        const z = t.z + worldState.radius * Math.cos(worldState.phi);
         perspCamera.up.set(0, 0, 1);
         perspCamera.position.set(x, y, z);
         perspCamera.lookAt(t);
         perspCamera.updateProjectionMatrix();
         worldState.activeCamera = perspCamera;
       }
+      syncGridPosition();
     }
 
     function render() {
@@ -124,19 +130,11 @@
 
     function scheduleRender() {
       if (disposed || rafId) return;
-      rafId = global.requestAnimationFrame(() => {
-        rafId = 0;
-        render();
-      });
+      rafId = global.requestAnimationFrame(() => { rafId = 0; render(); });
     }
 
     function animateTo(mode) {
-      const next = (mode === 'plan' || mode === 'elevation') ? mode : '3d';
-      if (worldState.animId) {
-        global.cancelAnimationFrame(worldState.animId);
-        worldState.animId = 0;
-      }
-      worldState.viewMode = next;
+      worldState.viewMode = (mode === 'plan' || mode === 'elevation') ? mode : '3d';
       applyCameraImmediate();
       render();
     }
@@ -155,8 +153,10 @@
       render();
     }
 
-    function getPolarDeg() {
-      return worldState.phi / DEG2RAD;
+    function setGridVisible(visible) {
+      worldState.gridVisible = Boolean(visible);
+      gridGroup.visible = worldState.gridVisible;
+      render();
     }
 
     function zoomBy(factor) {
@@ -173,22 +173,22 @@
 
     function panByScreenDelta(dx, dy) {
       const cam = worldState.activeCamera;
-      const w = Math.max(container.clientWidth, 1);
       const h = Math.max(container.clientHeight, 1);
-      let scale = 1;
-      if (worldState.viewMode === '3d') {
-        scale = (2 * worldState.radius * Math.tan(perspCamera.fov * 0.5 * DEG2RAD)) / h;
-      } else {
-        scale = (2 * worldState.orthoHalf) / h;
-      }
+      const scale = worldState.viewMode === '3d'
+        ? (2 * worldState.radius * Math.tan(perspCamera.fov * 0.5 * DEG2RAD)) / h
+        : (2 * worldState.orthoHalf) / h;
       const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).normalize();
       const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
       worldState.target.addScaledVector(right, -dx * scale);
       worldState.target.addScaledVector(up, dy * scale);
-      if (w > 0) {
-        applyCameraImmediate();
-        scheduleRender();
-      }
+      applyCameraImmediate();
+      scheduleRender();
+    }
+
+    function setTarget(x, y, z) {
+      worldState.target.set(Number(x) || 0, Number(y) || 0, Number(z) || 0);
+      applyCameraImmediate();
+      render();
     }
 
     function resetCamera() {
@@ -227,7 +227,6 @@
     function dispose() {
       disposed = true;
       if (rafId) global.cancelAnimationFrame(rafId);
-      if (worldState.animId) global.cancelAnimationFrame(worldState.animId);
       renderer.dispose();
     }
 
@@ -235,35 +234,53 @@
     render();
 
     return {
-      scene, entityGroup, renderer,
+      scene, entityGroup, gridGroup, renderer,
       domElement: renderer.domElement,
       getActiveCamera: () => worldState.activeCamera,
       getViewMode: () => worldState.viewMode,
       setViewMode: animateTo,
-      orbitBy, setPolarDeg, getPolarDeg,
-      zoomBy, panByScreenDelta, resetCamera, getCameraPose,
+      orbitBy, setPolarDeg,
+      getPolarDeg: () => worldState.phi / DEG2RAD,
+      setGridVisible,
+      isGridVisible: () => worldState.gridVisible,
+      zoomBy, panByScreenDelta, setTarget, resetCamera, getCameraPose,
       resize, render, scheduleRender, dispose,
-      constants: { MIN_POLAR_DEG: 1, MAX_POLAR_DEG: 179, UNIT: 'mm' }
+      constants: { MIN_POLAR_DEG: 1, MAX_POLAR_DEG: 179, GRID_MAJOR_MM: GRID_MAJOR, GRID_MINOR_MM: GRID_MINOR, UNIT: 'mm' }
     };
   }
 
-  function buildFloorGrid(THREE, size, majorStep, minorStep) {
+  function buildInfiniteFloorGrid(THREE, size, majorStep, minorStep) {
     const group = new THREE.Group();
     group.name = 'floorGrid';
     const half = size * 0.5;
     const minorPts = [];
     const majorPts = [];
     for (let v = -half; v <= half; v += minorStep) {
-      if (Math.abs(v) < 0.001) continue;
       const target = Math.abs(v % majorStep) < 0.001 ? majorPts : minorPts;
-      target.push(v, -half, 0, v, half, 0, -half, v, 0, half, v, 0);
+      for (let s = -half; s < half; s += GRID_CHUNK) {
+        const e = Math.min(s + GRID_CHUNK, half);
+        target.push(v, s, 0, v, e, 0, s, v, 0, e, v, 0);
+      }
     }
     const minorGeo = new THREE.BufferGeometry();
     minorGeo.setAttribute('position', new THREE.Float32BufferAttribute(minorPts, 3));
-    group.add(new THREE.LineSegments(minorGeo, new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.45 })));
+    const minorLines = new THREE.LineSegments(
+      minorGeo,
+      new THREE.LineBasicMaterial({ color: 0x243247, transparent: true, opacity: 0.46, depthWrite: false })
+    );
+    minorLines.frustumCulled = false;
+    minorLines.renderOrder = -2;
+    group.add(minorLines);
+
     const majorGeo = new THREE.BufferGeometry();
     majorGeo.setAttribute('position', new THREE.Float32BufferAttribute(majorPts, 3));
-    group.add(new THREE.LineSegments(majorGeo, new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.72 })));
+    const majorLines = new THREE.LineSegments(
+      majorGeo,
+      new THREE.LineBasicMaterial({ color: 0x3b4d68, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    majorLines.frustumCulled = false;
+    majorLines.renderOrder = -1;
+    group.add(majorLines);
     return group;
   }
 
@@ -290,17 +307,12 @@
     group.add(makeAxis([0, 0, -1], 0x3b82f6, true, negLen * 0.45));
 
     const dotCanvas = document.createElement('canvas');
-    dotCanvas.width = 64;
-    dotCanvas.height = 64;
+    dotCanvas.width = 64; dotCanvas.height = 64;
     const ctx = dotCanvas.getContext('2d');
     if (ctx) {
-      ctx.beginPath();
-      ctx.arc(32, 32, 22, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(32, 32, 22, 0, Math.PI * 2);
+      ctx.fillStyle = '#f8fafc'; ctx.fill();
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)'; ctx.stroke();
     }
     const dotGeo = new THREE.BufferGeometry();
     dotGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));

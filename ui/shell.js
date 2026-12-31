@@ -113,6 +113,9 @@
     global.HashinState.setAppMode(savedAppMode);
     const snap0 = global.HashinState.getSnapshot();
     updateAppModeUI(snap0.appMode, snap0.activeTool);
+    if (typeof world.setGridVisible === 'function') {
+      world.setGridVisible(global.HashinStorage.loadGridVisible());
+    }
     if (interact) interact.syncCursor();
 
     document.querySelectorAll('.mode-btn[data-app-mode]').forEach((btn) => {
