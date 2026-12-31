@@ -376,13 +376,15 @@
     }
 
     function onKeyDown(e) {
-      if (e.key === 'Escape' && isWallToolActive()) {
-        if (startPt) {
-          endChain(false);
-        } else {
-          global.HashinState.setActiveTool('select');
-          showToast('선택 도구 활성');
-        }
+      if (e.key !== 'Escape' || e.defaultPrevented || !isWallToolActive()) return;
+      const appMenu = document.getElementById('appMenu');
+      const thickPop = document.getElementById('wallThickPopover');
+      if ((appMenu && !appMenu.hidden) || (thickPop && !thickPop.hidden)) return;
+      if (startPt) {
+        endChain(false);
+      } else {
+        global.HashinState.setActiveTool('select');
+        showToast('선택 도구 활성');
       }
     }
 

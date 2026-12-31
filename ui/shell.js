@@ -207,6 +207,13 @@
           thickBtn.setAttribute('aria-expanded', 'false');
         }
       });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !thickPop.hidden) {
+          e.preventDefault();
+          thickPop.hidden = true;
+          thickBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
       thickPop.querySelectorAll('.thick-preset-btn').forEach((b) => {
         b.addEventListener('click', () => {
           const val = Number(b.dataset.thick);
@@ -294,7 +301,7 @@
       if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo' || reason === 'restore') {
         if (!world.isFallback) global.HashinGeometry.syncDocument(world, snapshot.doc);
         if (reason !== 'reset' && reason !== 'restore') global.HashinStorage.saveDocument(snapshot.doc);
-        if (reason === 'reset') { if (wallDrafter) wallDrafter.endChain(true); syncThickUI(120); }
+        if (reason === 'reset') { if (wallDrafter) { wallDrafter.setThicknessMm(120); wallDrafter.endChain(true); } syncThickUI(120); }
         updateWallDraftBar(snapshot.appMode, snapshot.activeTool, wallDrafter);
       }
       if (reason === 'view') updateViewButtons(snapshot.viewMode);
