@@ -4,6 +4,7 @@
   const STORAGE_PREFIX = 'hashin_std_v1_';
   const KEY_DOC = STORAGE_PREFIX + 'document';
   const KEY_VIEW = STORAGE_PREFIX + 'view_mode';
+  const KEY_APP_MODE = STORAGE_PREFIX + 'app_mode';
 
   function readRaw(key) {
     try {
@@ -31,7 +32,9 @@
   }
 
   function saveDocument(doc) {
-    return writeRaw(KEY_DOC, JSON.stringify(doc));
+    const res = global.HashinSchema.validateDocument(doc);
+    if (!res.valid) return false;
+    return writeRaw(KEY_DOC, JSON.stringify(res.document));
   }
 
   function loadDocument() {
@@ -39,8 +42,8 @@
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw);
-      const result = global.HashinSchema.validateDocument(parsed);
-      return result.valid ? result.document : null;
+      const res = global.HashinSchema.validateDocument(parsed);
+      return res.valid ? res.document : null;
     } catch (err) {
       return null;
     }
@@ -57,6 +60,17 @@
     return (v === 'plan' || v === 'elevation' || v === '3d') ? v : '3d';
   }
 
+  function saveAppMode(mode) {
+    if (mode === 'measure' || mode === 'meeting') {
+      writeRaw(KEY_APP_MODE, mode);
+    }
+  }
+
+  function loadAppMode() {
+    const v = readRaw(KEY_APP_MODE);
+    return v === 'meeting' ? 'meeting' : 'measure';
+  }
+
   function clearAll() {
     try {
       const toRemove = [];
@@ -70,11 +84,13 @@
     } catch (err) {
       removeRaw(KEY_DOC);
       removeRaw(KEY_VIEW);
+      removeRaw(KEY_APP_MODE);
     }
   }
 
   function exportJsonFile(doc) {
-    const payload = JSON.stringify(doc, null, 2);
+    const res = global.HashinSchema.validateDocument(doc);
+    const payload = JSON.stringify(res.valid ? res.document : doc, null, 2);
     const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -101,10 +117,13 @@
     STORAGE_PREFIX,
     KEY_DOC,
     KEY_VIEW,
+    KEY_APP_MODE,
     saveDocument,
     loadDocument,
     saveViewMode,
     loadViewMode,
+    saveAppMode,
+    loadAppMode,
     clearAll,
     exportJsonFile,
     parseJsonText

@@ -13,6 +13,9 @@
   const initialDoc = global.HashinSchema.createEmptyDocument();
   const state = {
     doc: initialDoc,
+    appMode: 'measure',
+    activeTool: 'select',
+    activeZoneId: 'all',
     viewMode: '3d',
     selectedId: null,
     menuOpen: false,
@@ -38,6 +41,9 @@
   function getSnapshot() {
     return {
       doc: state.doc,
+      appMode: state.appMode,
+      activeTool: state.activeTool,
+      activeZoneId: state.activeZoneId,
       viewMode: state.viewMode,
       selectedId: state.selectedId,
       menuOpen: state.menuOpen,
@@ -58,22 +64,24 @@
 
   function setDocument(nextDoc, options) {
     const opts = options || {};
+    const validated = global.HashinSchema.validateDocument(nextDoc);
+    if (!validated.valid) return false;
     if (opts.recordHistory !== false) {
       undoStack.push(clone(state.doc));
       if (undoStack.length > MAX_HISTORY) undoStack.shift();
       redoStack.length = 0;
     }
-    state.doc = clone(nextDoc);
-    state.doc.project.updatedAt = new Date().toISOString();
+    state.doc = clone(validated.document);
     emit(opts.reason || 'doc');
+    return true;
   }
 
   function resetDocument() {
-    const empty = global.HashinSchema.createEmptyDocument();
     undoStack.length = 0;
     redoStack.length = 0;
     state.selectedId = null;
-    state.doc = empty;
+    state.activeZoneId = 'all';
+    state.doc = global.HashinSchema.createEmptyDocument();
     emit('reset');
   }
 
@@ -91,6 +99,28 @@
     state.doc = redoStack.pop();
     emit('redo');
     return true;
+  }
+
+  function setAppMode(mode) {
+    const next = mode === 'meeting' ? 'meeting' : 'measure';
+    if (state.appMode === next) return;
+    state.appMode = next;
+    state.activeTool = next === 'meeting' ? 'orbit' : 'select';
+    emit('appMode');
+  }
+
+  function setActiveTool(tool) {
+    const next = typeof tool === 'string' && tool.trim() ? tool.trim() : 'select';
+    if (state.activeTool === next) return;
+    state.activeTool = next;
+    emit('tool');
+  }
+
+  function setActiveZoneId(zoneId) {
+    const next = typeof zoneId === 'string' && zoneId.trim() ? zoneId.trim() : 'all';
+    if (state.activeZoneId === next) return;
+    state.activeZoneId = next;
+    emit('zone');
   }
 
   function setViewMode(mode) {
@@ -125,6 +155,9 @@
     resetDocument,
     undo,
     redo,
+    setAppMode,
+    setActiveTool,
+    setActiveZoneId,
     setViewMode,
     setMenuOpen,
     setSelectedId,

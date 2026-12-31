@@ -15,12 +15,42 @@
   }
 
   function updateViewButtons(mode) {
-    const buttons = document.querySelectorAll('.view-btn[data-view]');
-    buttons.forEach((btn) => {
+    document.querySelectorAll('.view-btn[data-view]').forEach((btn) => {
       const active = btn.dataset.view === mode;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
+  }
+
+  function updateAppModeUI(appMode, activeTool) {
+    const root = document.getElementById('app');
+    if (root) root.dataset.appMode = appMode;
+
+    document.querySelectorAll('.mode-btn[data-app-mode]').forEach((btn) => {
+      const active = btn.dataset.appMode === appMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    const snapBtn = document.getElementById('snapshotBtn');
+    if (snapBtn) snapBtn.hidden = appMode !== 'meeting';
+
+    const railEl = document.getElementById('toolRail');
+    if (global.HashinToolRail && railEl) {
+      global.HashinToolRail.renderToolRail(railEl, appMode, activeTool, (toolId, label) => {
+        global.HashinState.setActiveTool(toolId);
+        if (toolId === 'select' || toolId === 'orbit') {
+          showToast(label + ' 도구 활성');
+        } else {
+          showToast(label + ' · 준비됨 (v0.3.0 작도 연결 예정)');
+        }
+      });
+    }
+  }
+
+  function syncBleDot(status) {
+    const dot = document.getElementById('bleStatusDot');
+    if (dot) dot.className = 'ble-dot' + (status ? ' ' + status : '');
   }
 
   function createFallbackWorld(viewport) {
@@ -36,7 +66,10 @@
       entityGroup: null,
       getViewMode: () => global.HashinState.getSnapshot().viewMode,
       setViewMode: () => {},
+      setPolarDeg: () => {},
+      getPolarDeg: () => 58,
       resetCamera: () => {},
+      getCameraPose: () => ({ mode: '3d', pos: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: 0 }, orthoHalf: 5600 }),
       resize: () => {},
       render: () => {},
       scheduleRender: () => {},
@@ -47,12 +80,8 @@
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     const isLocal = global.location.hostname === 'localhost' || global.location.hostname === '127.0.0.1';
-    if (global.location.protocol !== 'https:' && !isLocal) {
-      return;
-    }
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // Service worker registration skipped on unsupported context
-    });
+    if (global.location.protocol !== 'https:' && !isLocal) return;
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
   function boot() {
@@ -67,7 +96,7 @@
       interact = global.HashinInteract.attachInteractions(world);
     } catch (err) {
       world = createFallbackWorld(viewport);
-      showToast('WebGL 비활성 환경 — 2D 메뉴 모드로 실행됩니다.');
+      showToast('WebGL 비활성 환경 — 메뉴 모드로 실행됩니다.');
     }
 
     const savedDoc = global.HashinStorage.loadDocument();
@@ -79,10 +108,24 @@
     world.setViewMode(savedView);
     global.HashinState.setViewMode(savedView);
     updateViewButtons(savedView);
+
+    const savedAppMode = global.HashinStorage.loadAppMode();
+    global.HashinState.setAppMode(savedAppMode);
+    const snap0 = global.HashinState.getSnapshot();
+    updateAppModeUI(snap0.appMode, snap0.activeTool);
     if (interact) interact.syncCursor();
 
-    const buttons = document.querySelectorAll('.view-btn[data-view]');
-    buttons.forEach((btn) => {
+    document.querySelectorAll('.mode-btn[data-app-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.appMode;
+        global.HashinState.setAppMode(mode);
+        global.HashinStorage.saveAppMode(mode);
+        const s = global.HashinState.getSnapshot();
+        updateAppModeUI(s.appMode, s.activeTool);
+      });
+    });
+
+    document.querySelectorAll('.view-btn[data-view]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.view;
         global.HashinState.setViewMode(mode);
@@ -104,46 +147,42 @@
       });
     }
 
-    global.HashinState.subscribe((snapshot, reason) => {
-      if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo') {
-        if (!world.isFallback) {
-          global.HashinGeometry.syncDocument(world, snapshot.doc);
-        }
-        if (reason !== 'reset') {
-          global.HashinStorage.saveDocument(snapshot.doc);
-        }
-      }
-      if (reason === 'view') {
-        updateViewButtons(snapshot.viewMode);
-      }
-    });
-
-    global.HashinMenu.initMenu({
-      world: world,
-      showToast: showToast
-    });
-
-    global.addEventListener('resize', () => {
-      world.resize();
-    });
-
-    if (!world.isFallback) {
-      global.HashinGeometry.syncDocument(world, global.HashinState.getSnapshot().doc);
+    const ghostBtn = document.getElementById('zoneGhostBtn');
+    if (ghostBtn) {
+      ghostBtn.addEventListener('click', () => {
+        const active = ghostBtn.getAttribute('aria-pressed') !== 'true';
+        ghostBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        ghostBtn.classList.toggle('active', active);
+        showToast(active ? '고스트 모드 준비됨 (v0.4.0 구역 연동)' : '고스트 모드 해제');
+      });
     }
 
-    global.HashinApp = {
-      world: world,
-      interact: interact,
-      version: global.HashinSchema.APP_VERSION
-    };
+    const snapBtn = document.getElementById('snapshotBtn');
+    if (snapBtn) {
+      snapBtn.addEventListener('click', () => {
+        showToast('스냅샷 촬영 · 준비됨 (v0.5.0 미팅 리뷰 연결 예정)');
+      });
+    }
+
+    global.HashinState.subscribe((snapshot, reason) => {
+      if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo') {
+        if (!world.isFallback) global.HashinGeometry.syncDocument(world, snapshot.doc);
+        if (reason !== 'reset') global.HashinStorage.saveDocument(snapshot.doc);
+      }
+      if (reason === 'view') updateViewButtons(snapshot.viewMode);
+      if (reason === 'tool' || reason === 'appMode') updateAppModeUI(snapshot.appMode, snapshot.activeTool);
+      if (reason === 'ble') syncBleDot(snapshot.bleStatus);
+    });
+
+    global.HashinMenu.initMenu({ world: world, showToast: showToast });
+    global.addEventListener('resize', () => world.resize());
+    if (!world.isFallback) global.HashinGeometry.syncDocument(world, global.HashinState.getSnapshot().doc);
+
+    global.HashinApp = { world: world, interact: interact, version: global.HashinSchema.APP_VERSION };
     registerServiceWorker();
   }
 
-  global.HashinShell = {
-    showToast: showToast,
-    boot: boot
-  };
-
+  global.HashinShell = { showToast: showToast, boot: boot };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot, { once: true });
   } else {

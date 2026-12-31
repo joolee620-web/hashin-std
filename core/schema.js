@@ -1,128 +1,252 @@
 (function (global) {
   'use strict';
 
-  const SCHEMA_ID = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.1.1';
+  const SCHEMA_VERSION = 'hashin-std/1.0';
+  const APP_VERSION = 'v0.2.5';
+
+  const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window'];
+  const REF_FACES = ['inner', 'center'];
+  const PROJECT_MODES = ['full', 'partial'];
+  const DIM_SOURCES = ['bosch', 'manual'];
+  const MARKUP_STATUSES = ['open', 'done'];
 
   function nowIso() {
     return new Date().toISOString();
   }
 
-  function createEmptyDocument(overrides) {
-    const src = overrides && typeof overrides === 'object' ? overrides : {};
-    const projectSrc = src.project && typeof src.project === 'object' ? src.project : {};
-    return {
-      schema: SCHEMA_ID,
-      version: APP_VERSION,
-      project: {
-        id: typeof projectSrc.id === 'string' && projectSrc.id.trim()
-          ? projectSrc.id.trim()
-          : 'proj_default',
-        name: typeof projectSrc.name === 'string' ? projectSrc.name : '',
-        unit: 'mm',
-        ceilingHeightMm: Number.isFinite(Number(projectSrc.ceilingHeightMm)) && Number(projectSrc.ceilingHeightMm) > 0
-          ? Number(projectSrc.ceilingHeightMm)
-          : 2400,
-        createdAt: typeof projectSrc.createdAt === 'string' ? projectSrc.createdAt : nowIso(),
-        updatedAt: nowIso()
-      },
-      zones: [],
-      walls: [],
-      objects: [],
-      dimensions: []
-    };
+  function generateId(prefix) {
+    const p = typeof prefix === 'string' && prefix.trim() ? prefix.trim() : 'id';
+    if (global.crypto && typeof global.crypto.randomUUID === 'function') {
+      return p + '_' + global.crypto.randomUUID().slice(0, 8);
+    }
+    const rnd = Math.random().toString(36).slice(2, 10);
+    return p + '_' + Date.now().toString(36).slice(-4) + rnd.slice(0, 4);
   }
 
-  function dedupeById(items) {
+  function toNum(value, fallback) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function toPosNum(value, fallback) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  }
+
+  function toStr(value, fallback) {
+    return typeof value === 'string' ? value : (fallback || '');
+  }
+
+  function dedupeStrings(arr) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < arr.length; i += 1) {
+      if (typeof arr[i] !== 'string') continue;
+      const v = arr[i].trim();
+      if (!v || seen.has(v)) continue;
+      seen.add(v);
+      out.push(v);
+    }
+    return out;
+  }
+
+  function dedupeById(items, prefix) {
     if (!Array.isArray(items)) return [];
     const seen = new Set();
     const out = [];
     for (let i = 0; i < items.length; i += 1) {
       const item = items[i];
       if (!item || typeof item !== 'object') continue;
-      const id = typeof item.id === 'string' && item.id.trim()
+      const id = (typeof item.id === 'string' && item.id.trim())
         ? item.id.trim()
-        : null;
-      if (id) {
-        if (seen.has(id)) continue;
-        seen.add(id);
-      }
-      out.push(item);
+        : generateId(prefix);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push(Object.assign({}, item, { id: id }));
     }
     return out;
   }
 
-  function dedupeStringArray(values) {
-    if (!Array.isArray(values)) return [];
-    const seen = new Set();
-    const out = [];
-    for (let i = 0; i < values.length; i += 1) {
-      const v = values[i];
-      if (typeof v !== 'string') continue;
-      const trimmed = v.trim();
-      if (!trimmed || seen.has(trimmed)) continue;
-      seen.add(trimmed);
-      out.push(trimmed);
-    }
-    return out;
-  }
-
-  function normalizeWall(wall, idx) {
-    const start = wall.start && typeof wall.start === 'object' ? wall.start : {};
-    const end = wall.end && typeof wall.end === 'object' ? wall.end : {};
+  function createEmptyDocument(overrides) {
+    const src = overrides && typeof overrides === 'object' ? overrides : {};
+    const proj = src.project && typeof src.project === 'object' ? src.project : {};
+    const mode = PROJECT_MODES.indexOf(proj.mode) >= 0 ? proj.mode : 'full';
     return {
-      id: typeof wall.id === 'string' && wall.id.trim() ? wall.id.trim() : 'W' + (idx + 1),
-      zoneIds: dedupeStringArray(wall.zoneIds),
-      start: {
-        x: Number.isFinite(Number(start.x)) ? Number(start.x) : 0,
-        y: Number.isFinite(Number(start.y)) ? Number(start.y) : 0,
-        z: Number.isFinite(Number(start.z)) ? Number(start.z) : 0
+      schemaVersion: SCHEMA_VERSION,
+      version: APP_VERSION,
+      project: {
+        id: toStr(proj.id, '').trim() || generateId('prj'),
+        name: toStr(proj.name, ''),
+        mode: mode,
+        ceilingHeightMm: toPosNum(proj.ceilingHeightMm, 2400),
+        createdAt: toStr(proj.createdAt, '') || nowIso(),
+        updatedAt: nowIso()
       },
-      end: {
-        x: Number.isFinite(Number(end.x)) ? Number(end.x) : 0,
-        y: Number.isFinite(Number(end.y)) ? Number(end.y) : 0,
-        z: Number.isFinite(Number(end.z)) ? Number(end.z) : 0
+      zones: [],
+      walls: [],
+      columns: [],
+      openings: [],
+      objects: [],
+      dimensions: [],
+      markups: []
+    };
+  }
+
+  function normalizeZone(z) {
+    return {
+      id: z.id,
+      name: toStr(z.name, '구역'),
+      color: toStr(z.color, '#94a3b8'),
+      visible: z.visible !== false,
+      ghost: Boolean(z.ghost)
+    };
+  }
+
+  function normalizeWall(w) {
+    const p1 = w.p1 && typeof w.p1 === 'object' ? w.p1 : (w.start || {});
+    const p2 = w.p2 && typeof w.p2 === 'object' ? w.p2 : (w.end || {});
+    return {
+      id: w.id,
+      p1: { x: toNum(p1.x, 0), y: toNum(p1.y, 0) },
+      p2: { x: toNum(p2.x, 0), y: toNum(p2.y, 0) },
+      thicknessMm: toPosNum(w.thicknessMm, 100),
+      heightMm: toPosNum(w.heightMm, 2400),
+      referenceFace: REF_FACES.indexOf(w.referenceFace) >= 0 ? w.referenceFace : 'inner',
+      zoneIds: dedupeStrings(w.zoneIds),
+      dirtySync: Boolean(w.dirtySync)
+    };
+  }
+
+  function normalizeColumn(c) {
+    const pos = c.pos && typeof c.pos === 'object' ? c.pos : {};
+    return {
+      id: c.id,
+      pos: { x: toNum(pos.x, 0), y: toNum(pos.y, 0) },
+      w: toPosNum(c.w, 300),
+      d: toPosNum(c.d, 300),
+      heightMm: toPosNum(c.heightMm, 2400),
+      rotZ: toNum(c.rotZ, 0),
+      zoneIds: dedupeStrings(c.zoneIds),
+      dirtySync: Boolean(c.dirtySync)
+    };
+  }
+
+  function normalizeOpening(o) {
+    return {
+      id: o.id,
+      wallId: toStr(o.wallId, ''),
+      type: OPENING_TYPES.indexOf(o.type) >= 0 ? o.type : 'door',
+      offsetMm: toNum(o.offsetMm, 0),
+      widthMm: toPosNum(o.widthMm, 900),
+      heightMm: toPosNum(o.heightMm, 2100),
+      sillMm: Math.max(0, toNum(o.sillMm, 0)),
+      zoneIds: dedupeStrings(o.zoneIds),
+      dirtySync: Boolean(o.dirtySync)
+    };
+  }
+
+  function normalizeObject(obj) {
+    const pos = obj.pos && typeof obj.pos === 'object' ? obj.pos : {};
+    const size = obj.size && typeof obj.size === 'object' ? obj.size : {};
+    const out = {
+      id: obj.id,
+      trade: toStr(obj.trade, ''),
+      type: toStr(obj.type, ''),
+      pos: { x: toNum(pos.x, 0), y: toNum(pos.y, 0), z: toNum(pos.z, 0) },
+      size: { w: toPosNum(size.w, 600), d: toPosNum(size.d, 600), h: toPosNum(size.h, 850) },
+      rotZ: toNum(obj.rotZ, 0),
+      materialCode: toStr(obj.materialCode, ''),
+      memo: toStr(obj.memo, ''),
+      tags: dedupeStrings(obj.tags),
+      zoneIds: dedupeStrings(obj.zoneIds),
+      dirtySync: Boolean(obj.dirtySync)
+    };
+    if (typeof obj.wallId === 'string' && obj.wallId.trim()) {
+      out.wallId = obj.wallId.trim();
+    }
+    return out;
+  }
+
+  function normalizeDimension(dim) {
+    return {
+      id: dim.id,
+      targetId: toStr(dim.targetId, ''),
+      valueMm: Math.max(0, toNum(dim.valueMm, 0)),
+      locked: Boolean(dim.locked),
+      source: DIM_SOURCES.indexOf(dim.source) >= 0 ? dim.source : 'manual'
+    };
+  }
+
+  function normalizeMarkupPin(pin) {
+    return {
+      id: pin.id,
+      x: toNum(pin.x, 0),
+      y: toNum(pin.y, 0),
+      note: toStr(pin.note, ''),
+      status: MARKUP_STATUSES.indexOf(pin.status) >= 0 ? pin.status : 'open'
+    };
+  }
+
+  function normalizeMarkup(m) {
+    const pose = m.cameraPose && typeof m.cameraPose === 'object' ? m.cameraPose : {};
+    const pPos = pose.pos && typeof pose.pos === 'object' ? pose.pos : {};
+    const pTgt = pose.target && typeof pose.target === 'object' ? pose.target : {};
+    return {
+      id: m.id,
+      imagePng: toStr(m.imagePng, ''),
+      cameraPose: {
+        mode: (pose.mode === 'plan' || pose.mode === 'elevation') ? pose.mode : '3d',
+        pos: { x: toNum(pPos.x, 0), y: toNum(pPos.y, 0), z: toNum(pPos.z, 0) },
+        target: { x: toNum(pTgt.x, 0), y: toNum(pTgt.y, 0), z: toNum(pTgt.z, 0) },
+        orthoHalf: toPosNum(pose.orthoHalf, 5600)
       },
-      thicknessMm: Number.isFinite(Number(wall.thicknessMm)) && Number(wall.thicknessMm) > 0
-        ? Number(wall.thicknessMm)
-        : 100,
-      heightMm: Number.isFinite(Number(wall.heightMm)) && Number(wall.heightMm) > 0
-        ? Number(wall.heightMm)
-        : 2400
+      pins: dedupeById(m.pins, 'pin').map(normalizeMarkupPin),
+      strokes: Array.isArray(m.strokes) ? m.strokes.slice() : [],
+      createdAt: toStr(m.createdAt, '') || nowIso(),
+      version: toPosNum(m.version, 1),
+      note: toStr(m.note, ''),
+      status: MARKUP_STATUSES.indexOf(m.status) >= 0 ? m.status : 'open'
     };
   }
 
   function validateDocument(input) {
-    const errors = [];
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
       return { valid: false, errors: ['문서 형식이 올바르지 않습니다.'], document: null };
     }
-    if (input.schema !== SCHEMA_ID) {
-      errors.push('지원하지 않는 스키마입니다: ' + String(input.schema || '(없음)'));
+    const incomingSchema = input.schemaVersion || input.schema;
+    if (incomingSchema !== SCHEMA_VERSION) {
+      return {
+        valid: false,
+        errors: ['지원하지 않는 스키마 버전입니다: ' + String(incomingSchema || '(없음)')],
+        document: null
+      };
     }
     if (!input.project || typeof input.project !== 'object') {
-      errors.push('project 항목이 누락되었습니다.');
-    }
-    if (errors.length > 0) {
-      return { valid: false, errors, document: null };
+      return { valid: false, errors: ['project 항목이 누락되었습니다.'], document: null };
     }
 
     const doc = createEmptyDocument(input);
-    doc.zones = dedupeById(input.zones);
-    doc.walls = dedupeById(input.walls).map(normalizeWall);
-    doc.objects = dedupeById(input.objects);
-    doc.dimensions = dedupeById(input.dimensions);
+    doc.zones = dedupeById(input.zones, 'zon').map(normalizeZone);
+    doc.walls = dedupeById(input.walls, 'wal').map(normalizeWall);
+    doc.columns = dedupeById(input.columns, 'col').map(normalizeColumn);
+    doc.openings = dedupeById(input.openings, 'opn').map(normalizeOpening);
+    doc.objects = dedupeById(input.objects, 'obj').map(normalizeObject);
+    doc.dimensions = dedupeById(input.dimensions, 'dim').map(normalizeDimension);
+    doc.markups = dedupeById(input.markups, 'mkp').map(normalizeMarkup);
     doc.project.updatedAt = nowIso();
 
     return { valid: true, errors: [], document: doc };
   }
 
   global.HashinSchema = {
-    SCHEMA_ID,
+    SCHEMA_VERSION,
+    SCHEMA_ID: SCHEMA_VERSION,
     APP_VERSION,
-    createEmptyDocument,
+    generateId,
     dedupeById,
-    dedupeStringArray,
+    dedupeStrings,
+    createEmptyDocument,
     validateDocument
   };
 })(window);

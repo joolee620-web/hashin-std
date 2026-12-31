@@ -2,8 +2,8 @@
   'use strict';
 
   const DEG2RAD = Math.PI / 180;
-  const MIN_POLAR = 8 * DEG2RAD;
-  const MAX_POLAR = 88 * DEG2RAD;
+  const MIN_POLAR = 1 * DEG2RAD;
+  const MAX_POLAR = 179 * DEG2RAD;
 
   const DEFAULT_3D = {
     theta: 42 * DEG2RAD,
@@ -149,6 +149,16 @@
       scheduleRender();
     }
 
+    function setPolarDeg(deg) {
+      worldState.phi = Math.min(MAX_POLAR, Math.max(MIN_POLAR, Number(deg) * DEG2RAD));
+      applyCameraImmediate();
+      render();
+    }
+
+    function getPolarDeg() {
+      return worldState.phi / DEG2RAD;
+    }
+
     function zoomBy(factor) {
       const clamped = Math.max(0.5, Math.min(2.0, factor));
       if (worldState.viewMode === '3d') {
@@ -192,6 +202,17 @@
       render();
     }
 
+    function getCameraPose() {
+      const p = worldState.activeCamera.position;
+      const t = worldState.target;
+      return {
+        mode: worldState.viewMode,
+        pos: { x: p.x, y: p.y, z: p.z },
+        target: { x: t.x, y: t.y, z: t.z },
+        orthoHalf: worldState.orthoHalf
+      };
+    }
+
     function resize() {
       const w = Math.max(container.clientWidth || global.innerWidth, 1);
       const h = Math.max(container.clientHeight || global.innerHeight, 1);
@@ -214,22 +235,15 @@
     render();
 
     return {
-      scene,
-      entityGroup,
-      renderer,
+      scene, entityGroup, renderer,
       domElement: renderer.domElement,
       getActiveCamera: () => worldState.activeCamera,
       getViewMode: () => worldState.viewMode,
       setViewMode: animateTo,
-      orbitBy,
-      zoomBy,
-      panByScreenDelta,
-      resetCamera,
-      resize,
-      render,
-      scheduleRender,
-      dispose,
-      constants: { MIN_POLAR_DEG: 8, MAX_POLAR_DEG: 88, UNIT: 'mm' }
+      orbitBy, setPolarDeg, getPolarDeg,
+      zoomBy, panByScreenDelta, resetCamera, getCameraPose,
+      resize, render, scheduleRender, dispose,
+      constants: { MIN_POLAR_DEG: 1, MAX_POLAR_DEG: 179, UNIT: 'mm' }
     };
   }
 
@@ -237,65 +251,40 @@
     const group = new THREE.Group();
     group.name = 'floorGrid';
     const half = size * 0.5;
-
     const minorPts = [];
     const majorPts = [];
     for (let v = -half; v <= half; v += minorStep) {
       if (Math.abs(v) < 0.001) continue;
-      const isMajor = Math.abs(v % majorStep) < 0.001;
-      const target = isMajor ? majorPts : minorPts;
-      target.push(v, -half, 0, v, half, 0);
-      target.push(-half, v, 0, half, v, 0);
+      const target = Math.abs(v % majorStep) < 0.001 ? majorPts : minorPts;
+      target.push(v, -half, 0, v, half, 0, -half, v, 0, half, v, 0);
     }
-
     const minorGeo = new THREE.BufferGeometry();
     minorGeo.setAttribute('position', new THREE.Float32BufferAttribute(minorPts, 3));
-    const minorMat = new THREE.LineBasicMaterial({
-      color: 0x1e293b,
-      transparent: true,
-      opacity: 0.45
-    });
-    group.add(new THREE.LineSegments(minorGeo, minorMat));
-
+    group.add(new THREE.LineSegments(minorGeo, new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.45 })));
     const majorGeo = new THREE.BufferGeometry();
     majorGeo.setAttribute('position', new THREE.Float32BufferAttribute(majorPts, 3));
-    const majorMat = new THREE.LineBasicMaterial({
-      color: 0x334155,
-      transparent: true,
-      opacity: 0.72
-    });
-    group.add(new THREE.LineSegments(majorGeo, majorMat));
-
+    group.add(new THREE.LineSegments(majorGeo, new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.72 })));
     return group;
   }
 
   function buildOriginAxes(THREE, posLen, negLen) {
     const group = new THREE.Group();
     group.name = 'originAxes';
-
     function makeAxis(dir, colorHex, isDashed, length) {
       const geo = new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(dir[0] * length, dir[1] * length, dir[2] * length)
       ]);
       const mat = isDashed
-        ? new THREE.LineDashedMaterial({
-          color: colorHex,
-          transparent: true,
-          opacity: 0.48,
-          dashSize: 220,
-          gapSize: 180
-        })
+        ? new THREE.LineDashedMaterial({ color: colorHex, transparent: true, opacity: 0.48, dashSize: 220, gapSize: 180 })
         : new THREE.LineBasicMaterial({ color: colorHex });
       const line = new THREE.Line(geo, mat);
       if (isDashed) line.computeLineDistances();
       return line;
     }
-
     group.add(makeAxis([1, 0, 0], 0xef4444, false, posLen));
     group.add(makeAxis([0, 1, 0], 0x22c55e, false, posLen));
     group.add(makeAxis([0, 0, 1], 0x3b82f6, false, posLen * 0.6));
-
     group.add(makeAxis([-1, 0, 0], 0xef4444, true, negLen));
     group.add(makeAxis([0, -1, 0], 0x22c55e, true, negLen));
     group.add(makeAxis([0, 0, -1], 0x3b82f6, true, negLen * 0.45));
@@ -313,26 +302,17 @@
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
       ctx.stroke();
     }
-    const dotTex = new THREE.CanvasTexture(dotCanvas);
     const dotGeo = new THREE.BufferGeometry();
     dotGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
-    const dotMat = new THREE.PointsMaterial({
-      map: dotTex,
-      size: 13,
-      sizeAttenuation: false,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false
-    });
-    const dot = new THREE.Points(dotGeo, dotMat);
+    const dot = new THREE.Points(dotGeo, new THREE.PointsMaterial({
+      map: new THREE.CanvasTexture(dotCanvas),
+      size: 13, sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false
+    }));
     dot.name = 'originDot';
     dot.renderOrder = 999;
     group.add(dot);
-
     return group;
   }
 
-  global.HashinWorld = {
-    createWorld: createWorld
-  };
+  global.HashinWorld = { createWorld: createWorld };
 })(window);
