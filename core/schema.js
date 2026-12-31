@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_ID = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.1.0';
+  const APP_VERSION = 'v0.1.1';
 
   function nowIso() {
     return new Date().toISOString();

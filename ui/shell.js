@@ -23,9 +23,31 @@
     });
   }
 
+  function createFallbackWorld(viewport) {
+    if (viewport) {
+      viewport.innerHTML =
+        '<div class="webgl-fallback">' +
+          '<strong>3D 뷰포트를 초기화할 수 없습니다</strong>' +
+          '<span>이 브라우저 환경에서 WebGL을 사용할 수 없습니다. 메뉴 및 파일 기능은 계속 사용할 수 있습니다.</span>' +
+        '</div>';
+    }
+    return {
+      isFallback: true,
+      entityGroup: null,
+      getViewMode: () => global.HashinState.getSnapshot().viewMode,
+      setViewMode: () => {},
+      resetCamera: () => {},
+      resize: () => {},
+      render: () => {},
+      scheduleRender: () => {},
+      dispose: () => {}
+    };
+  }
+
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
-    if (global.location.protocol !== 'https:' && global.location.hostname !== 'localhost' && global.location.hostname !== '127.0.0.1') {
+    const isLocal = global.location.hostname === 'localhost' || global.location.hostname === '127.0.0.1';
+    if (global.location.protocol !== 'https:' && !isLocal) {
       return;
     }
     navigator.serviceWorker.register('./sw.js').catch(() => {
@@ -37,8 +59,16 @@
     const viewport = document.getElementById('viewport');
     if (!viewport) return;
 
-    const world = global.HashinWorld.createWorld(viewport);
-    global.HashinInteract.attachInteractions(world);
+    let world = null;
+    let interact = null;
+
+    try {
+      world = global.HashinWorld.createWorld(viewport);
+      interact = global.HashinInteract.attachInteractions(world);
+    } catch (err) {
+      world = createFallbackWorld(viewport);
+      showToast('WebGL 비활성 환경 — 2D 메뉴 모드로 실행됩니다.');
+    }
 
     const savedDoc = global.HashinStorage.loadDocument();
     if (savedDoc) {
@@ -49,6 +79,7 @@
     world.setViewMode(savedView);
     global.HashinState.setViewMode(savedView);
     updateViewButtons(savedView);
+    if (interact) interact.syncCursor();
 
     const buttons = document.querySelectorAll('.view-btn[data-view]');
     buttons.forEach((btn) => {
@@ -58,12 +89,26 @@
         global.HashinStorage.saveViewMode(mode);
         world.setViewMode(mode);
         updateViewButtons(mode);
+        if (interact) interact.syncCursor();
       });
     });
 
+    const panBtn = document.getElementById('panToggleBtn');
+    if (panBtn) {
+      let panEnabled = false;
+      panBtn.addEventListener('click', () => {
+        panEnabled = !panEnabled;
+        panBtn.classList.toggle('active', panEnabled);
+        panBtn.setAttribute('aria-pressed', panEnabled ? 'true' : 'false');
+        if (interact) interact.setPanMode(panEnabled);
+      });
+    }
+
     global.HashinState.subscribe((snapshot, reason) => {
       if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo') {
-        global.HashinGeometry.syncDocument(world, snapshot.doc);
+        if (!world.isFallback) {
+          global.HashinGeometry.syncDocument(world, snapshot.doc);
+        }
         if (reason !== 'reset') {
           global.HashinStorage.saveDocument(snapshot.doc);
         }
@@ -82,9 +127,13 @@
       world.resize();
     });
 
-    global.HashinGeometry.syncDocument(world, global.HashinState.getSnapshot().doc);
+    if (!world.isFallback) {
+      global.HashinGeometry.syncDocument(world, global.HashinState.getSnapshot().doc);
+    }
+
     global.HashinApp = {
       world: world,
+      interact: interact,
       version: global.HashinSchema.APP_VERSION
     };
     registerServiceWorker();

@@ -137,11 +137,6 @@
         worldState.animId = 0;
       }
       worldState.viewMode = next;
-      if (next === 'plan') {
-        gridGroup.visible = true;
-      } else {
-        gridGroup.visible = true;
-      }
       applyCameraImmediate();
       render();
     }
@@ -311,24 +306,26 @@
     const ctx = dotCanvas.getContext('2d');
     if (ctx) {
       ctx.beginPath();
-      ctx.arc(32, 32, 16, 0, Math.PI * 2);
+      ctx.arc(32, 32, 22, 0, Math.PI * 2);
       ctx.fillStyle = '#f8fafc';
       ctx.fill();
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
       ctx.stroke();
     }
     const dotTex = new THREE.CanvasTexture(dotCanvas);
-    const dotMat = new THREE.SpriteMaterial({
+    const dotGeo = new THREE.BufferGeometry();
+    dotGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+    const dotMat = new THREE.PointsMaterial({
       map: dotTex,
+      size: 13,
+      sizeAttenuation: false,
+      transparent: true,
       depthTest: false,
-      depthWrite: false,
-      sizeAttenuation: false
+      depthWrite: false
     });
-    const dot = new THREE.Sprite(dotMat);
+    const dot = new THREE.Points(dotGeo, dotMat);
     dot.name = 'originDot';
-    dot.scale.set(0.022, 0.022, 1);
-    dot.position.set(0, 0, 0);
     dot.renderOrder = 999;
     group.add(dot);
 
