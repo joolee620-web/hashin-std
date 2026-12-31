@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f17">
+  <title>하신 스튜디오 · Hashin STD.</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./css/base.css">
+</head>
+<body>
+  <div id="app" class="app-root">
+    <div id="viewport" class="viewport" aria-label="3D 공간 뷰포트"></div>
+
+    <header class="floating-bar top-left" aria-label="브랜드">
+      <div class="brand-badge">
+        <span class="brand-mark">Hashin STD.</span>
+        <span class="brand-ver">v0.1.0</span>
+      </div>
+    </header>
+
+    <nav class="floating-bar top-right" aria-label="뷰 및 메뉴">
+      <div class="view-switcher" role="tablist" aria-label="카메라 프리셋">
+        <button type="button" class="view-btn" data-view="plan" role="tab" aria-selected="false">평면</button>
+        <button type="button" class="view-btn" data-view="elevation" role="tab" aria-selected="false">입면</button>
+        <button type="button" class="view-btn active" data-view="3d" role="tab" aria-selected="true">3D</button>
+      </div>
+      <button type="button" id="menuToggleBtn" class="icon-btn" aria-label="메뉴 열기" aria-expanded="false" aria-controls="appMenu">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.8"/>
+          <circle cx="12" cy="12" r="1.8"/>
+          <circle cx="19" cy="12" r="1.8"/>
+        </svg>
+      </button>
+    </nav>
+
+    <aside id="appMenu" class="menu-drawer" hidden aria-label="도구 메뉴">
+      <button type="button" class="menu-item" id="btnBleConnect">
+        <span class="menu-item-left">
+          <span id="bleDot" class="ble-dot" aria-hidden="true"></span>
+          <span>Bosch GLM 50-27 CG 연결</span>
+        </span>
+        <span id="bleMenuBadge" class="menu-badge">연결</span>
+      </button>
+      <div class="menu-sep" role="separator"></div>
+      <button type="button" class="menu-item" id="btnJsonImport">
+        <span>JSON 불러오기</span>
+      </button>
+      <button type="button" class="menu-item" id="btnJsonExport">
+        <span>JSON 내보내기</span>
+      </button>
+      <div class="menu-sep" role="separator"></div>
+      <button type="button" class="menu-item" id="btnCameraFit">
+        <span>카메라 초기화(Fit)</span>
+      </button>
+      <button type="button" class="menu-item danger" id="btnResetAll">
+        <span>전체 초기화</span>
+      </button>
+      <div id="bleHintBar" class="ble-hint" hidden>
+        Android Chrome + HTTPS 환경에서 Bosch GLM 50-27 CG 연결을 지원합니다.
+      </div>
+    </aside>
+
+    <input type="file" id="jsonFileInput" accept=".json,application/json" hidden>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="axisReadout" class="axis-readout" aria-hidden="true">
+      <span class="ax-x">X</span>
+      <span class="ax-y">Y</span>
+      <span class="ax-z">Z</span>
+      <span class="ax-unit">mm</span>
+    </div>
+  </div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./core/schema.js"></script>
+  <script src="./core/state.js"></script>
+  <script src="./core/storage.js"></script>
+  <script src="./hardware/ble_constants.js"></script>
+  <script src="./hardware/ble_bosch.js"></script>
+  <script src="./engine/world.js"></script>
+  <script src="./engine/geometry.js"></script>
+  <script src="./engine/interact.js"></script>
+  <script src="./ui/input_cad.js"></script>
+  <script src="./ui/menu.js"></script>
+  <script src="./ui/shell.js"></script>
+</body>
+</html>
