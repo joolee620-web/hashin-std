@@ -32,6 +32,7 @@
     const drawer = document.getElementById('appMenu');
     const btnBle = document.getElementById('btnBleConnect');
     const btnGrid = document.getElementById('btnGridToggle');
+    const btnCenter = document.getElementById('btnCenterlineToggle');
     const btnFs = document.getElementById('btnFullscreenToggle');
     const btnImport = document.getElementById('btnJsonImport');
     const btnExport = document.getElementById('btnJsonExport');
@@ -42,8 +43,10 @@
     if (!toggleBtn || !drawer) return null;
 
     let gridVisible = global.HashinStorage.loadGridVisible();
+    let centerVisible = global.HashinStorage.loadCenterlineVisible();
     let fsEnabled = global.HashinStorage.loadFullscreenPref();
     updateToggleBadge('gridToggleBadge', gridVisible);
+    updateToggleBadge('centerlineToggleBadge', centerVisible);
     updateToggleBadge('fullscreenToggleBadge', fsEnabled);
 
     if (fsEnabled && !document.fullscreenElement) {
@@ -85,6 +88,18 @@
         }
         updateToggleBadge('gridToggleBadge', gridVisible);
         ctx.showToast(gridVisible ? '그리드 표시 ON' : '그리드 표시 OFF');
+      });
+    }
+
+    if (btnCenter) {
+      btnCenter.addEventListener('click', () => {
+        centerVisible = !centerVisible;
+        global.HashinStorage.saveCenterlineVisible(centerVisible);
+        updateToggleBadge('centerlineToggleBadge', centerVisible);
+        if (ctx.world && !ctx.world.isFallback && global.HashinGeometry) {
+          global.HashinGeometry.syncDocument(ctx.world, global.HashinState.getSnapshot().doc);
+        }
+        ctx.showToast(centerVisible ? '센터선 표시 ON' : '센터선 표시 OFF');
       });
     }
 
@@ -146,9 +161,11 @@
         global.HashinState.resetDocument();
         ctx.world.resetCamera();
         gridVisible = true;
+        centerVisible = false;
         fsEnabled = false;
         if (ctx.world && typeof ctx.world.setGridVisible === 'function') ctx.world.setGridVisible(true);
         updateToggleBadge('gridToggleBadge', true);
+        updateToggleBadge('centerlineToggleBadge', false);
         updateToggleBadge('fullscreenToggleBadge', false);
         exitFsSafe();
         ctx.showToast('모든 데이터를 초기화했습니다.');

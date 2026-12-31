@@ -7,6 +7,8 @@
   const KEY_APP_MODE = STORAGE_PREFIX + 'app_mode';
   const KEY_GRID = STORAGE_PREFIX + 'grid';
   const KEY_FULLSCREEN = STORAGE_PREFIX + 'fullscreen';
+  const KEY_WALL_THICKNESS = STORAGE_PREFIX + 'wall_thickness';
+  const KEY_CENTERLINE = STORAGE_PREFIX + 'centerline';
 
   function readRaw(key) {
     try { return global.localStorage.getItem(key); } catch (err) { return null; }
@@ -62,6 +64,23 @@
     return readRaw(KEY_FULLSCREEN) === '1';
   }
 
+  function saveWallThickness(mm) {
+    const n = Math.max(10, Math.min(1000, Math.round(Number(mm) || 120)));
+    writeRaw(KEY_WALL_THICKNESS, String(n));
+    return n;
+  }
+  function loadWallThickness() {
+    const v = Number(readRaw(KEY_WALL_THICKNESS));
+    return Number.isFinite(v) && v >= 10 && v <= 1000 ? Math.round(v) : 120;
+  }
+
+  function saveCenterlineVisible(visible) {
+    writeRaw(KEY_CENTERLINE, visible ? '1' : '0');
+  }
+  function loadCenterlineVisible() {
+    return readRaw(KEY_CENTERLINE) === '1';
+  }
+
   function clearAll() {
     try {
       const toRemove = [];
@@ -73,6 +92,7 @@
     } catch (err) {
       removeRaw(KEY_DOC); removeRaw(KEY_VIEW); removeRaw(KEY_APP_MODE);
       removeRaw(KEY_GRID); removeRaw(KEY_FULLSCREEN);
+      removeRaw(KEY_WALL_THICKNESS); removeRaw(KEY_CENTERLINE);
     }
   }
 
@@ -101,8 +121,10 @@
 
   global.HashinStorage = {
     STORAGE_PREFIX, KEY_DOC, KEY_VIEW, KEY_APP_MODE, KEY_GRID, KEY_FULLSCREEN,
+    KEY_WALL_THICKNESS, KEY_CENTERLINE,
     saveDocument, loadDocument, saveViewMode, loadViewMode,
     saveAppMode, loadAppMode, saveGridVisible, loadGridVisible,
-    saveFullscreenPref, loadFullscreenPref, clearAll, exportJsonFile, parseJsonText
+    saveFullscreenPref, loadFullscreenPref, saveWallThickness, loadWallThickness,
+    saveCenterlineVisible, loadCenterlineVisible, clearAll, exportJsonFile, parseJsonText
   };
 })(window);

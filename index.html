@@ -17,7 +17,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.3.0</span>
+          <span class="brand-ver">v0.3.1</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -62,6 +62,10 @@
         <span>그리드 표시</span>
         <span id="gridToggleBadge" class="menu-badge on">ON</span>
       </button>
+      <button type="button" class="menu-item" id="btnCenterlineToggle">
+        <span>센터선 표시</span>
+        <span id="centerlineToggleBadge" class="menu-badge">OFF</span>
+      </button>
       <button type="button" class="menu-item" id="btnFullscreenToggle">
         <span>전체화면 모드</span>
         <span id="fullscreenToggleBadge" class="menu-badge">OFF</span>
@@ -88,11 +92,26 @@
     <input type="file" id="jsonFileInput" accept=".json,application/json" hidden>
     <div id="wallDimPill" class="wall-dim-pill" hidden aria-live="polite"></div>
     <div id="wallDraftBar" class="wall-draft-bar" hidden aria-label="벽 작도 제어">
+      <div class="wall-thick-wrap">
+        <button type="button" id="wallThickBtn" class="wall-bar-btn" aria-expanded="false" aria-controls="wallThickPopover">두께 120</button>
+        <div id="wallThickPopover" class="wall-thick-popover" hidden aria-label="벽 두께 선택">
+          <div class="wall-thick-presets">
+            <button type="button" class="thick-preset-btn" data-thick="75">75</button>
+            <button type="button" class="thick-preset-btn" data-thick="100">100</button>
+            <button type="button" class="thick-preset-btn active" data-thick="120">120</button>
+            <button type="button" class="thick-preset-btn" data-thick="150">150</button>
+            <button type="button" class="thick-preset-btn" data-thick="200">200</button>
+          </div>
+          <label class="wall-thick-manual" for="wallThickInput">직접
+            <input type="text" id="wallThickInput" class="cad-inline-input wall-thick-input" value="120" aria-label="벽 두께 직접 입력 (mm)">
+          </label>
+        </div>
+      </div>
       <label class="wall-len-wrap" for="wallLengthInput">길이
         <input type="text" id="wallLengthInput" class="cad-inline-input wall-len-input" placeholder="mm" aria-label="벽 길이 (mm)">
       </label>
       <button type="button" id="wallUndoBtn" class="wall-bar-btn">되돌리기</button>
-      <button type="button" id="wallDoneBtn" class="wall-bar-btn primary">완료</button>
+      <button type="button" id="wallCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="벽 그리기 종료" title="벽 그리기 종료">×</button>
     </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
@@ -127,6 +146,6 @@
   <script src="./ui/menu.js"></script>
   <script src="./ui/shell.js"></script>
   <!-- Removable test script -->
-  <script src="./dev/quick_size_test.js?v=0.3.0"></script>
+  <script src="./dev/quick_size_test.js?v=0.3.1"></script>
 </body>
 </html>

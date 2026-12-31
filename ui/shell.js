@@ -54,6 +54,13 @@
     const railEl = document.getElementById('toolRail');
     if (global.HashinToolRail && railEl) {
       global.HashinToolRail.renderToolRail(railEl, appMode, activeTool, (toolId, label) => {
+        const cur = global.HashinState.getSnapshot().activeTool;
+        const fallbackTool = appMode === 'meeting' ? 'orbit' : 'select';
+        if (toolId !== fallbackTool && cur === toolId) {
+          global.HashinState.setActiveTool(fallbackTool);
+          showToast(fallbackTool === 'select' ? '선택 도구 활성' : '회전/선택 도구 활성');
+          return;
+        }
         global.HashinState.setActiveTool(toolId);
         if (toolId === 'select' || toolId === 'orbit') {
           showToast(label + ' 도구 활성');
@@ -173,11 +180,62 @@
       });
     }
 
-    const wallDoneBtn = document.getElementById('wallDoneBtn');
-    if (wallDoneBtn) {
-      wallDoneBtn.addEventListener('click', () => {
-        if (wallDrafter) wallDrafter.endChain(false);
+    const thickBtn = document.getElementById('wallThickBtn');
+    const thickPop = document.getElementById('wallThickPopover');
+    const thickInput = document.getElementById('wallThickInput');
+    function syncThickUI(mm) {
+      if (thickBtn) thickBtn.textContent = '두께 ' + mm;
+      if (thickInput && document.activeElement !== thickInput) thickInput.value = String(mm);
+      if (thickPop) {
+        thickPop.querySelectorAll('.thick-preset-btn').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.thick) === Number(mm));
+        });
+      }
+    }
+    syncThickUI(global.HashinStorage.loadWallThickness());
+    if (thickBtn && thickPop) {
+      thickBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = thickPop.hidden;
+        thickPop.hidden = !open;
+        thickBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      thickPop.addEventListener('click', (e) => e.stopPropagation());
+      document.addEventListener('click', () => {
+        if (!thickPop.hidden) {
+          thickPop.hidden = true;
+          thickBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+      thickPop.querySelectorAll('.thick-preset-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          const val = Number(b.dataset.thick);
+          const applied = wallDrafter ? wallDrafter.setThicknessMm(val) : global.HashinStorage.saveWallThickness(val);
+          syncThickUI(applied);
+          thickPop.hidden = true;
+          thickBtn.setAttribute('aria-expanded', 'false');
+          showToast('벽 두께: ' + applied + ' mm');
+        });
+      });
+    }
+    if (thickInput && global.HashinInputCad) {
+      global.HashinInputCad.bindTwoTapMmInput(thickInput, {
+        min: 10, max: 1000,
+        onCommit: (mm) => {
+          const applied = wallDrafter ? wallDrafter.setThicknessMm(mm) : global.HashinStorage.saveWallThickness(mm);
+          syncThickUI(applied);
+          showToast('벽 두께: ' + applied + ' mm');
+        }
+      });
+    }
+
+    const wallCloseBtn = document.getElementById('wallCloseBtn');
+    if (wallCloseBtn) {
+      wallCloseBtn.addEventListener('click', () => {
+        if (thickPop) thickPop.hidden = true;
+        if (wallDrafter) wallDrafter.endChain(true);
         global.HashinState.setActiveTool('select');
+        showToast('선택 도구 활성');
       });
     }
 
@@ -236,7 +294,7 @@
       if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo' || reason === 'restore') {
         if (!world.isFallback) global.HashinGeometry.syncDocument(world, snapshot.doc);
         if (reason !== 'reset' && reason !== 'restore') global.HashinStorage.saveDocument(snapshot.doc);
-        if (reason === 'reset' && wallDrafter) wallDrafter.endChain(true);
+        if (reason === 'reset') { if (wallDrafter) wallDrafter.endChain(true); syncThickUI(120); }
         updateWallDraftBar(snapshot.appMode, snapshot.activeTool, wallDrafter);
       }
       if (reason === 'view') updateViewButtons(snapshot.viewMode);

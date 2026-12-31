@@ -23,6 +23,7 @@
     let chainOrigin = null;
     let previewEnd = null;
     let lastDir = { x: 1, y: 0 };
+    let wallThicknessMm = global.HashinStorage ? global.HashinStorage.loadWallThickness() : global.HashinGeometry.DEFAULT_WALL_THICKNESS_MM;
     let snapInfo = { type: 'free', angleDeg: 0, lengthMm: 0 };
 
     function isWallToolActive() {
@@ -189,7 +190,7 @@
           id: 'preview',
           p1: startPt,
           p2: previewEnd,
-          thicknessMm: global.HashinGeometry.DEFAULT_WALL_THICKNESS_MM,
+          thicknessMm: wallThicknessMm,
           heightMm: ceilingH
         };
         const previewMesh = global.HashinGeometry.createWallMesh(THREE, previewWall, {
@@ -236,7 +237,7 @@
         id: global.HashinSchema.generateId('wal'),
         p1: { x: Math.round(startPt.x), y: Math.round(startPt.y) },
         p2: p2,
-        thicknessMm: global.HashinGeometry.DEFAULT_WALL_THICKNESS_MM,
+        thicknessMm: wallThicknessMm,
         heightMm: ceilingH,
         referenceFace: 'inner',
         zoneIds: [],
@@ -366,9 +367,22 @@
       commitLengthMm(Number(detail.mm));
     }
 
+    function setThicknessMm(mm) {
+      const n = Math.max(10, Math.min(1000, Math.round(Number(mm) || 120)));
+      wallThicknessMm = n;
+      if (global.HashinStorage) global.HashinStorage.saveWallThickness(n);
+      renderOverlay();
+      return n;
+    }
+
     function onKeyDown(e) {
       if (e.key === 'Escape' && isWallToolActive()) {
-        endChain(false);
+        if (startPt) {
+          endChain(false);
+        } else {
+          global.HashinState.setActiveTool('select');
+          showToast('선택 도구 활성');
+        }
       }
     }
 
@@ -381,6 +395,8 @@
       handleHover: handleHover,
       handleTap: handleTap,
       commitLengthMm: commitLengthMm,
+      setThicknessMm: setThicknessMm,
+      getThicknessMm: () => wallThicknessMm,
       endChain: endChain,
       refresh: renderOverlay,
       getDebugState: () => ({ startPt, chainOrigin, previewEnd, snapInfo }),

@@ -95,6 +95,26 @@
     edges.renderOrder = isPreview ? 11 : 2;
     group.add(edges);
 
+    if (opts.showCenterline && !isPreview) {
+      const cGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-len * 0.5, 0, height * 0.5 + 2),
+        new THREE.Vector3(len * 0.5, 0, height * 0.5 + 2)
+      ]);
+      const cMat = new THREE.LineDashedMaterial({
+        color: 0x64748b,
+        transparent: true,
+        opacity: 0.45,
+        dashSize: 180,
+        gapSize: 140,
+        depthTest: false
+      });
+      const cLine = new THREE.Line(cGeo, cMat);
+      cLine.name = 'wallCenterline';
+      cLine.computeLineDistances();
+      cLine.renderOrder = 3;
+      group.add(cLine);
+    }
+
     if (!isPreview && wall.id) {
       group.userData = { type: 'wall', id: wall.id };
     }
@@ -111,9 +131,14 @@
 
     const THREE = global.THREE;
     const ceilingH = (doc.project && Number(doc.project.ceilingHeightMm)) || DEFAULT_WALL_HEIGHT_MM;
+    const showCenter = Boolean(global.HashinStorage && global.HashinStorage.loadCenterlineVisible());
     const walls = Array.isArray(doc.walls) ? doc.walls : [];
     for (let i = 0; i < walls.length; i += 1) {
-      const mesh = createWallMesh(THREE, walls[i], { defaultHeightMm: ceilingH, isPreview: false });
+      const mesh = createWallMesh(THREE, walls[i], {
+        defaultHeightMm: ceilingH,
+        isPreview: false,
+        showCenterline: showCenter
+      });
       if (mesh) world.entityGroup.add(mesh);
     }
     world.scheduleRender();
