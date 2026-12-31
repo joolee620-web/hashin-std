@@ -1,0 +1,138 @@
+name: Sync Hashin STD from Google Drive (main)
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hashin-std-drive-sync-main
+  cancel-in-progress: false
+
+env:
+  DRIVE_FOLDER_ID: "13Z53Fwy-KVK33w-fW6klbdZwVupkBaQX"
+  ZIP_REGEX: "^Hashin_STD_.*\\.zip$"
+
+jobs:
+  sync-from-drive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GDRIVE_SA_KEY }}
+
+      - name: Download latest Hashin STD zip from Google Drive
+        id: fetch_zip
+        run: |
+          set -euo pipefail
+          python3 -m pip install -q google-auth
+          python3 - << 'PY'
+          import json, os, re, urllib.parse, urllib.request
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+
+          cred_path = os.environ["GOOGLE_APPLICATION_CREDENTIALS"]
+          creds = service_account.Credentials.from_service_account_file(
+              cred_path,
+              scopes=["https://www.googleapis.com/auth/drive.readonly"],
+          )
+          creds.refresh(Request())
+          token = creds.token
+
+          folder_id = os.environ["DRIVE_FOLDER_ID"]
+          zip_re = re.compile(os.environ["ZIP_REGEX"], re.IGNORECASE)
+
+          q = f"'{folder_id}' in parents and trashed = false and mimeType = 'application/zip'"
+          params = urllib.parse.urlencode({
+              "q": q,
+              "fields": "files(id,name,modifiedTime,size)",
+              "orderBy": "modifiedTime desc",
+              "pageSize": 50,
+              "supportsAllDrives": "true",
+              "includeItemsFromAllDrives": "true",
+          })
+          url = f"https://www.googleapis.com/drive/v3/files?{params}"
+          req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+          with urllib.request.urlopen(req) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+
+          matches = [f for f in data.get("files", []) if zip_re.match(f["name"])]
+          if not matches:
+              print(f"No matching zip found in folder {folder_id} for {zip_re.pattern}")
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh_out:
+                  gh_out.write("found=false\n")
+              raise SystemExit(0)
+
+          latest = matches[0]
+          print(f"Latest zip: {latest['name']} ({latest.get('size', '?')} B, modified {latest['modifiedTime']})")
+
+          dl_url = f"https://www.googleapis.com/drive/v3/files/{latest['id']}?alt=media&supportsAllDrives=true"
+          dl_req = urllib.request.Request(dl_url, headers={"Authorization": f"Bearer {token}"})
+          with urllib.request.urlopen(dl_req) as dl_resp, open("/tmp/hashin_std_latest.zip", "wb") as out:
+              out.write(dl_resp.read())
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gh_out:
+              gh_out.write("found=true\n")
+              gh_out.write(f"zip_name={latest['name']}\n")
+              gh_out.write(f"zip_modified={latest['modifiedTime']}\n")
+          PY
+          if [ -f /tmp/hashin_std_latest.zip ]; then
+            unzip -t /tmp/hashin_std_latest.zip
+          fi
+
+      - name: Extract flat root layout and sync to main
+        if: steps.fetch_zip.outputs.found == 'true'
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/hs_extract
+          mkdir -p /tmp/hs_extract
+          unzip -q /tmp/hashin_std_latest.zip -d /tmp/hs_extract
+          rm -rf /tmp/hs_extract/__MACOSX
+
+          SRC="/tmp/hs_extract"
+          ITEMS=("$SRC"/*)
+          if [ "${#ITEMS[@]}" -eq 1 ] && [ -d "${ITEMS[0]}" ] && [ -f "${ITEMS[0]}/index.html" ]; then
+            SRC="${ITEMS[0]}"
+          fi
+
+          if [ ! -f "$SRC/index.html" ]; then
+            echo "ERROR: index.html not found in extracted zip!"
+            exit 1
+          fi
+
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='.nojekyll' \
+            --exclude='_headers' \
+            --exclude='README.md' \
+            --exclude='LICENSE' \
+            "$SRC/" ./
+
+          touch .nojekyll
+
+      - name: Commit and push changes to main
+        if: steps.fetch_zip.outputs.found == 'true'
+        env:
+          ZIP_NAME: ${{ steps.fetch_zip.outputs.zip_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to deploy for ${ZIP_NAME}."
+            exit 0
+          fi
+          git commit -m "chore: sync ${ZIP_NAME} from Google Drive"
+          git push origin main
