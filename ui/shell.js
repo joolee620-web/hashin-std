@@ -94,6 +94,8 @@
       setViewMode: () => {},
       setPolarDeg: () => {},
       getPolarDeg: () => 58,
+      setElevationFrame: () => {},
+      onAfterRender: () => function () {},
       resetCamera: () => {},
       getCameraPose: () => ({ mode: '3d', pos: { x: 0, y: 0, z: 0 }, target: { x: 0, y: 0, z: 0 }, orthoHalf: 5600 }),
       resize: () => {},
@@ -117,6 +119,7 @@
     let world = null;
     let interact = null;
     let wallDrafter = null;
+    let wallLabels = null;
 
     try {
       world = global.HashinWorld.createWorld(viewport);
@@ -130,6 +133,9 @@
           }
         });
         interact.setDraftHandler(wallDrafter);
+      }
+      if (global.HashinWallLabels) {
+        wallLabels = global.HashinWallLabels.createWallLabels(world, interact);
       }
     } catch (err) {
       world = createFallbackWorld(viewport);
@@ -266,6 +272,8 @@
         updateViewButtons(mode);
         if (interact) interact.syncCursor();
         if (wallDrafter) wallDrafter.refresh();
+        if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
+        updateWallElevHud();
       });
     });
 
@@ -297,14 +305,94 @@
       });
     }
 
+    const elevHud = document.getElementById('wallElevHud');
+    const elevCode = document.getElementById('wallElevCode');
+    const elevHint = document.getElementById('wallElevHint');
+    const faceFrontBtn = document.getElementById('wallFaceFrontBtn');
+    const faceBackBtn = document.getElementById('wallFaceBackBtn');
+    const elevJumpBtn = document.getElementById('wallElevJumpBtn');
+    const wallDelBtn = document.getElementById('wallDeleteBtn');
+
+    function updateWallElevHud(snapshot) {
+      const s = snapshot || global.HashinState.getSnapshot();
+      const selWall = wallLabels ? wallLabels.getSelectedWall() : null;
+      const isElev = s.viewMode === 'elevation';
+      if (elevHud) elevHud.hidden = !selWall;
+      if (elevHint) elevHint.hidden = !(isElev && !selWall);
+      if (!selWall) return;
+      if (elevCode) elevCode.textContent = selWall.code || 'W?';
+      const face = s.selectedWallFace === 'back' ? 'back' : 'front';
+      if (faceFrontBtn) {
+        const fl = selWall.frontLabel ? ('앞 (' + selWall.frontLabel + ')') : '앞';
+        faceFrontBtn.textContent = fl;
+        faceFrontBtn.classList.toggle('active', face === 'front');
+        faceFrontBtn.setAttribute('aria-pressed', face === 'front' ? 'true' : 'false');
+      }
+      if (faceBackBtn) {
+        const bl = selWall.backLabel ? ('뒤 (' + selWall.backLabel + ')') : '뒤';
+        faceBackBtn.textContent = bl;
+        faceBackBtn.classList.toggle('active', face === 'back');
+        faceBackBtn.setAttribute('aria-pressed', face === 'back' ? 'true' : 'false');
+      }
+      if (elevJumpBtn) elevJumpBtn.hidden = isElev;
+    }
+
+    if (faceFrontBtn) {
+      faceFrontBtn.addEventListener('click', () => {
+        global.HashinState.setSelectedWallFace('front');
+        if (wallLabels) { wallLabels.sync(); wallLabels.applyElevation(); }
+      });
+    }
+    if (faceBackBtn) {
+      faceBackBtn.addEventListener('click', () => {
+        global.HashinState.setSelectedWallFace('back');
+        if (wallLabels) { wallLabels.sync(); wallLabels.applyElevation(); }
+      });
+    }
+    if (elevJumpBtn) {
+      elevJumpBtn.addEventListener('click', () => {
+        global.HashinState.setViewMode('elevation');
+        global.HashinStorage.saveViewMode('elevation');
+        world.setViewMode('elevation');
+        updateViewButtons('elevation');
+        if (interact) interact.syncCursor();
+        if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
+        updateWallElevHud();
+      });
+    }
+    if (wallDelBtn) {
+      wallDelBtn.addEventListener('click', () => {
+        if (wallLabels) wallLabels.deleteSelectedWall();
+      });
+    }
+    global.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (wallLabels && wallLabels.getSelectedWall()) {
+        e.preventDefault();
+        wallLabels.deleteSelectedWall();
+      }
+    });
+
     global.HashinState.subscribe((snapshot, reason) => {
       if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo' || reason === 'restore') {
         if (!world.isFallback) global.HashinGeometry.syncDocument(world, snapshot.doc);
         if (reason !== 'reset' && reason !== 'restore') global.HashinStorage.saveDocument(snapshot.doc);
         if (reason === 'reset') { if (wallDrafter) { wallDrafter.setThicknessMm(120); wallDrafter.endChain(true); } syncThickUI(120); }
         updateWallDraftBar(snapshot.appMode, snapshot.activeTool, wallDrafter);
+        if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation') wallLabels.applyElevation(); }
+        updateWallElevHud(snapshot);
       }
-      if (reason === 'view') updateViewButtons(snapshot.viewMode);
+      if (reason === 'view') {
+        updateViewButtons(snapshot.viewMode);
+        if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
+        updateWallElevHud(snapshot);
+      }
+      if (reason === 'selection' || reason === 'wallFace') {
+        if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation') wallLabels.applyElevation(); }
+        updateWallElevHud(snapshot);
+      }
       if (reason === 'tool' || reason === 'appMode') {
         updateAppModeUI(snapshot.appMode, snapshot.activeTool, wallDrafter);
         if (interact) interact.syncCursor();
@@ -318,8 +406,10 @@
       if (wallDrafter) wallDrafter.refresh();
     });
     if (!world.isFallback) global.HashinGeometry.syncDocument(world, global.HashinState.getSnapshot().doc);
+    if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
+    updateWallElevHud();
 
-    global.HashinApp = { world: world, interact: interact, wallDrafter: wallDrafter, version: global.HashinSchema.APP_VERSION };
+    global.HashinApp = { world: world, interact: interact, wallDrafter: wallDrafter, wallLabels: wallLabels, version: global.HashinSchema.APP_VERSION };
     registerServiceWorker();
   }
 

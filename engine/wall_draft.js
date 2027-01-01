@@ -235,6 +235,9 @@
 
       nextDoc.walls.push({
         id: global.HashinSchema.generateId('wal'),
+        code: global.HashinSchema.nextWallCode(nextDoc.walls),
+        frontLabel: '',
+        backLabel: '',
         p1: { x: Math.round(startPt.x), y: Math.round(startPt.y) },
         p2: p2,
         thicknessMm: wallThicknessMm,

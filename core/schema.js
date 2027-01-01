@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.3.2';
+  const APP_VERSION = 'v0.3.3';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window'];
   const REF_FACES = ['inner', 'center'];
@@ -35,6 +35,23 @@
 
   function toStr(value, fallback) {
     return typeof value === 'string' ? value : (fallback || '');
+  }
+
+  function parseWallCodeNumber(code) {
+    if (typeof code !== 'string') return 0;
+    const m = /^W(\d+)$/i.exec(code.trim());
+    return m ? Number(m[1]) : 0;
+  }
+
+  function nextWallCode(walls) {
+    let maxNum = 0;
+    if (Array.isArray(walls)) {
+      for (let i = 0; i < walls.length; i += 1) {
+        const n = parseWallCodeNumber(walls[i] && walls[i].code);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    return 'W' + (maxNum + 1);
   }
 
   function dedupeStrings(arr) {
@@ -106,8 +123,12 @@
   function normalizeWall(w) {
     const p1 = w.p1 && typeof w.p1 === 'object' ? w.p1 : (w.start || {});
     const p2 = w.p2 && typeof w.p2 === 'object' ? w.p2 : (w.end || {});
+    const rawCode = toStr(w.code, '').trim();
     return {
       id: w.id,
+      code: /^W\d+$/i.test(rawCode) ? ('W' + Number(rawCode.slice(1))) : '',
+      frontLabel: toStr(w.frontLabel, '').trim(),
+      backLabel: toStr(w.backLabel, '').trim(),
       p1: { x: toNum(p1.x, 0), y: toNum(p1.y, 0) },
       p2: { x: toNum(p2.x, 0), y: toNum(p2.y, 0) },
       thicknessMm: toPosNum(w.thicknessMm, 120),
@@ -229,6 +250,25 @@
     const doc = createEmptyDocument(input);
     doc.zones = dedupeById(input.zones, 'zon').map(normalizeZone);
     doc.walls = dedupeById(input.walls, 'wal').map(normalizeWall);
+    const usedWallCodes = new Set();
+    let maxWallNum = 0;
+    for (let i = 0; i < doc.walls.length; i += 1) {
+      const n = parseWallCodeNumber(doc.walls[i].code);
+      if (n > 0 && !usedWallCodes.has('W' + n)) {
+        doc.walls[i].code = 'W' + n;
+        usedWallCodes.add(doc.walls[i].code);
+        if (n > maxWallNum) maxWallNum = n;
+      } else {
+        doc.walls[i].code = '';
+      }
+    }
+    for (let i = 0; i < doc.walls.length; i += 1) {
+      if (!doc.walls[i].code) {
+        maxWallNum += 1;
+        doc.walls[i].code = 'W' + maxWallNum;
+        usedWallCodes.add(doc.walls[i].code);
+      }
+    }
     doc.columns = dedupeById(input.columns, 'col').map(normalizeColumn);
     doc.openings = dedupeById(input.openings, 'opn').map(normalizeOpening);
     doc.objects = dedupeById(input.objects, 'obj').map(normalizeObject);
@@ -246,6 +286,8 @@
     generateId,
     dedupeById,
     dedupeStrings,
+    parseWallCodeNumber,
+    nextWallCode,
     createEmptyDocument,
     validateDocument
   };

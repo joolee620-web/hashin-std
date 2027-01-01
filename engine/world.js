@@ -58,8 +58,10 @@
       orthoHalf: orthoHalf,
       target: new THREE.Vector3(0, 0, 0),
       gridVisible: true,
+      elevationFrame: null,
       animId: 0
     };
+    const renderCallbacks = new Set();
 
     const gridGroup = buildInfiniteFloorGrid(THREE, GRID_SPAN, GRID_MAJOR, GRID_MINOR);
     const axesGroup = buildOriginAxes(THREE, 9000, 6000);
@@ -104,8 +106,14 @@
         worldState.activeCamera = orthoCamera;
       } else if (worldState.viewMode === 'elevation') {
         orthoCamera.up.set(0, 0, 1);
-        orthoCamera.position.set(t.x, t.y - 26000, t.z + 1200);
-        orthoCamera.lookAt(t.x, t.y, t.z + 1200);
+        const ef = worldState.elevationFrame;
+        if (ef) {
+          orthoCamera.position.set(ef.cx + ef.nx * 26000, ef.cy + ef.ny * 26000, ef.cz);
+          orthoCamera.lookAt(ef.cx, ef.cy, ef.cz);
+        } else {
+          orthoCamera.position.set(t.x, t.y - 26000, t.z + 1200);
+          orthoCamera.lookAt(t.x, t.y, t.z + 1200);
+        }
         orthoCamera.updateProjectionMatrix();
         worldState.activeCamera = orthoCamera;
       } else {
@@ -126,6 +134,37 @@
     function render() {
       if (disposed) return;
       renderer.render(scene, worldState.activeCamera);
+      renderCallbacks.forEach((fn) => {
+        try { fn(); } catch (err) { /* ignore */ }
+      });
+    }
+
+    function setElevationFrame(frame) {
+      if (!frame) {
+        worldState.elevationFrame = null;
+        applyCameraImmediate();
+        render();
+        return;
+      }
+      worldState.elevationFrame = {
+        cx: Number(frame.cx) || 0,
+        cy: Number(frame.cy) || 0,
+        cz: Number(frame.cz) || 1200,
+        nx: Number(frame.nx) || 0,
+        ny: Number(frame.ny) || -1
+      };
+      if (Number.isFinite(frame.halfExtent) && frame.halfExtent > 0) {
+        worldState.orthoHalf = Math.max(600, Math.min(32000, frame.halfExtent));
+        updateOrthoFrustum(container.clientWidth, container.clientHeight);
+      }
+      applyCameraImmediate();
+      render();
+    }
+
+    function onAfterRender(fn) {
+      if (typeof fn !== 'function') return function () {};
+      renderCallbacks.add(fn);
+      return function () { renderCallbacks.delete(fn); };
     }
 
     function scheduleRender() {
@@ -181,6 +220,11 @@
       const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
       worldState.target.addScaledVector(right, -dx * scale);
       worldState.target.addScaledVector(up, dy * scale);
+      if (worldState.viewMode === 'elevation' && worldState.elevationFrame) {
+        worldState.elevationFrame.cx += (-right.x * dx + up.x * dy) * scale;
+        worldState.elevationFrame.cy += (-right.y * dx + up.y * dy) * scale;
+        worldState.elevationFrame.cz += (-right.z * dx + up.z * dy) * scale;
+      }
       applyCameraImmediate();
       scheduleRender();
     }
@@ -243,7 +287,7 @@
       getPolarDeg: () => worldState.phi / DEG2RAD,
       setGridVisible,
       isGridVisible: () => worldState.gridVisible,
-      zoomBy, panByScreenDelta, setTarget, resetCamera, getCameraPose,
+      zoomBy, panByScreenDelta, setTarget, setElevationFrame, onAfterRender, resetCamera, getCameraPose,
       resize, render, scheduleRender, dispose,
       constants: { MIN_POLAR_DEG: 1, MAX_POLAR_DEG: 179, GRID_MAJOR_MM: GRID_MAJOR, GRID_MINOR_MM: GRID_MINOR, UNIT: 'mm' }
     };

@@ -18,6 +18,7 @@
     activeZoneId: 'all',
     viewMode: '3d',
     selectedId: null,
+    selectedWallFace: 'front',
     menuOpen: false,
     bleStatus: '',
     bleBadge: '연결'
@@ -46,6 +47,7 @@
       activeZoneId: state.activeZoneId,
       viewMode: state.viewMode,
       selectedId: state.selectedId,
+      selectedWallFace: state.selectedWallFace,
       menuOpen: state.menuOpen,
       bleStatus: state.bleStatus,
       bleBadge: state.bleBadge,
@@ -80,6 +82,7 @@
     undoStack.length = 0;
     redoStack.length = 0;
     state.selectedId = null;
+    state.selectedWallFace = 'front';
     state.activeZoneId = 'all';
     state.doc = global.HashinSchema.createEmptyDocument();
     emit('reset');
@@ -138,8 +141,18 @@
   }
 
   function setSelectedId(id) {
-    state.selectedId = id || null;
+    const next = id || null;
+    if (state.selectedId === next) return;
+    state.selectedId = next;
+    if (next) state.selectedWallFace = 'front';
     emit('selection');
+  }
+
+  function setSelectedWallFace(face) {
+    const next = face === 'back' ? 'back' : 'front';
+    if (state.selectedWallFace === next) return;
+    state.selectedWallFace = next;
+    emit('wallFace');
   }
 
   function setBleState(status, badgeText) {
@@ -161,6 +174,7 @@
     setViewMode,
     setMenuOpen,
     setSelectedId,
+    setSelectedWallFace,
     setBleState
   };
 })(window);

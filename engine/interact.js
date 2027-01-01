@@ -13,6 +13,7 @@
 
     const activePointers = new Map();
     let draftHandler = null;
+    let selectHandler = null;
     let panMode = false;
     let mode = null;
     let downX = 0;
@@ -53,6 +54,10 @@
     function setDraftHandler(handler) {
       draftHandler = handler || null;
       updateCursorState(mode === 'pan');
+    }
+
+    function setSelectHandler(handler) {
+      selectHandler = typeof handler === 'function' ? handler : null;
     }
 
     function setPanMode(enabled) {
@@ -104,6 +109,9 @@
         if (isDraftingActive() && !panMode && e.button === 0 && !e.shiftKey) {
           mode = 'draft-candidate';
           updateCursorState(false);
+        } else if (selectHandler && !panMode && e.button === 0 && !e.shiftKey) {
+          mode = shouldPan(e) ? 'select-or-pan' : 'select-or-orbit';
+          updateCursorState(mode === 'select-or-pan');
         } else {
           mode = shouldPan(e) ? 'pan' : 'orbit';
           updateCursorState(mode === 'pan');
@@ -167,6 +175,15 @@
         return;
       }
 
+      if (mode === 'select-or-orbit' || mode === 'select-or-pan') {
+        if (movedDist > TAP_SLOP_PX) {
+          mode = mode === 'select-or-pan' ? 'pan' : 'orbit';
+          updateCursorState(mode === 'pan');
+        } else {
+          return;
+        }
+      }
+
       if (mode === 'orbit') {
         if (e.shiftKey) {
           world.panByScreenDelta(dx, dy);
@@ -181,12 +198,15 @@
     }
 
     function onPointerUp(e) {
-      const wasCandidate = mode === 'draft-candidate' && activePointers.size === 1;
+      const wasDraft = mode === 'draft-candidate' && activePointers.size === 1;
+      const wasSelect = (mode === 'select-or-orbit' || mode === 'select-or-pan') && activePointers.size === 1;
       const isTap = movedDist <= TAP_SLOP_PX && downButton === 0 && !downShift;
       activePointers.delete(e.pointerId);
 
-      if (wasCandidate && isTap && isDraftingActive() && !panMode && draftHandler.handleTap) {
+      if (wasDraft && isTap && isDraftingActive() && !panMode && draftHandler.handleTap) {
         draftHandler.handleTap(e.clientX, e.clientY);
+      } else if (wasSelect && isTap && selectHandler && !panMode && !isDraftingActive()) {
+        selectHandler(e.clientX, e.clientY);
       }
 
       if (activePointers.size === 0) {
@@ -223,6 +243,7 @@
     return {
       raycastFloorMm: raycastFloorMm,
       setDraftHandler: setDraftHandler,
+      setSelectHandler: setSelectHandler,
       setPanMode: setPanMode,
       isPanMode: isPanMode,
       syncCursor: () => updateCursorState(mode === 'pan'),

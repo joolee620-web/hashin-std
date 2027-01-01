@@ -17,7 +17,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.3.2</span>
+          <span class="brand-ver">v0.3.3</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -90,6 +90,18 @@
     </aside>
 
     <input type="file" id="jsonFileInput" accept=".json,application/json" hidden>
+    <div id="wallLabelLayer" class="wall-label-layer" aria-hidden="true"></div>
+    <div id="wallElevHud" class="wall-elev-hud" hidden aria-label="선택 벽 입면 제어">
+      <span id="wallElevCode" class="wall-elev-code">W1</span>
+      <span class="wall-elev-sep" aria-hidden="true">·</span>
+      <div class="wall-face-group" role="group" aria-label="벽 면 선택">
+        <button type="button" id="wallFaceFrontBtn" class="elev-face-btn active" data-face="front" aria-pressed="true">앞</button>
+        <button type="button" id="wallFaceBackBtn" class="elev-face-btn" data-face="back" aria-pressed="false">뒤</button>
+      </div>
+      <button type="button" id="wallElevJumpBtn" class="elev-action-btn" hidden>입면</button>
+      <button type="button" id="wallDeleteBtn" class="elev-action-btn danger" aria-label="선택 벽 삭제">삭제</button>
+    </div>
+    <div id="wallElevHint" class="wall-elev-hint" hidden>벽 선택 시 개별 입면</div>
     <div id="wallDimPill" class="wall-dim-pill" hidden aria-live="polite"></div>
     <div id="wallDraftBar" class="wall-draft-bar" hidden aria-label="벽 작도 제어">
       <div class="wall-thick-wrap">
@@ -140,12 +152,13 @@
   <script src="./engine/world.js"></script>
   <script src="./engine/geometry.js"></script>
   <script src="./engine/wall_draft.js"></script>
+  <script src="./engine/wall_labels.js"></script>
   <script src="./engine/interact.js"></script>
   <script src="./ui/input_cad.js"></script>
   <script src="./ui/tool_rail.js"></script>
   <script src="./ui/menu.js"></script>
   <script src="./ui/shell.js"></script>
   <!-- Removable test script -->
-  <script src="./dev/quick_size_test.js?v=0.3.2"></script>
+  <script src="./dev/quick_size_test.js?v=0.3.3"></script>
 </body>
 </html>
