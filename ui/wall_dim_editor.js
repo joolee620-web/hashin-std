@@ -115,6 +115,9 @@
           const idx = ops.indexOf(op);
           const maxStart = idx < ops.length - 1 ? Math.round(opStart(ops[idx + 1]) - wMm) : Math.round(clearEnd - wMm);
           if (newStart + wMm > clearEnd) { showToast('벽 내경을 초과해'); return false; }
+          const divs = global.HashinWallDividers ? global.HashinWallDividers.computeWallDividers(wall, b, nextDoc.walls, insets) : [];
+          const nextDiv = divs.find((d) => d.leftFace >= Math.round(opEnd(op)) - 5);
+          if (nextDiv && newStart + wMm > nextDiv.leftFace) { showToast('내벽과 겹쳐'); return false; }
           if (newStart > maxStart) { showToast('인접 개구부와 겹쳐'); return false; }
           op.offsetMm = Math.round(clearStart + val + wMm * 0.5);
         } else if (k === 'right') {
@@ -126,6 +129,36 @@
           const idx = ops.indexOf(op);
           if (idx > 0 && newStart < Math.round(opEnd(ops[idx - 1]))) { showToast('인접 개구부와 겹쳐'); return false; }
           op.offsetMm = Math.round(clearEnd - val - wMm * 0.5);
+        } else if (k === 'opToDiv') {
+          const op = ops.find((o) => o.id === activeSeg.openingId);
+          if (!op) { closeEditor(); return false; }
+          const wMm = opWidth(op);
+          const divLeft = Math.round(Number(activeSeg.dividerPos));
+          const newStart = Math.round(divLeft - val - wMm);
+          const idx = ops.indexOf(op);
+          const prevDivs = (global.HashinWallDividers
+            ? global.HashinWallDividers.computeWallDividers(wall, b, nextDoc.walls, insets) : [])
+            .filter((d) => d.rightFace <= Math.round(opStart(op)) + 5);
+          const minByDiv = prevDivs.length > 0 ? prevDivs[prevDivs.length - 1].rightFace : clearStart;
+          const minByOp = idx > 0 ? Math.round(opEnd(ops[idx - 1])) : clearStart;
+          const minStart = Math.max(clearStart, minByDiv, minByOp);
+          if (newStart < minStart) { showToast('내벽과 겹쳐'); return false; }
+          op.offsetMm = Math.round(divLeft - val - wMm * 0.5);
+        } else if (k === 'divToOp') {
+          const op = ops.find((o) => o.id === activeSeg.openingId);
+          if (!op) { closeEditor(); return false; }
+          const wMm = opWidth(op);
+          const divRight = Math.round(Number(activeSeg.dividerPos));
+          const newEnd = Math.round(divRight + val + wMm);
+          const idx = ops.indexOf(op);
+          const nextDivs = (global.HashinWallDividers
+            ? global.HashinWallDividers.computeWallDividers(wall, b, nextDoc.walls, insets) : [])
+            .filter((d) => d.leftFace >= Math.round(opEnd(op)) - 5);
+          const maxByDiv = nextDivs.length > 0 ? nextDivs[0].leftFace : clearEnd;
+          const maxByOp = idx < ops.length - 1 ? Math.round(opStart(ops[idx + 1])) : clearEnd;
+          const maxEnd = Math.min(clearEnd, maxByDiv, maxByOp);
+          if (newEnd > maxEnd) { showToast('내벽과 겹쳐'); return false; }
+          op.offsetMm = Math.round(divRight + val + wMm * 0.5);
         } else if (k === 'gap') {
           const prev = ops.find((o) => o.id === activeSeg.prevOpeningId);
           const nxt = ops.find((o) => o.id === activeSeg.openingId);

@@ -184,101 +184,14 @@
         e2: worldAt(b, insets.clearEnd, zRefTotal, extRefTotal)
       }, meta));
 
-      if (ops.length > 0) {
-        const first = ops[0];
-        const leftClear = Math.max(0, Math.round(first.start - insets.clearStart));
-        const chainExt = (s) => isPlan
-          ? worldAt(b, s, b.height, -(b.thickness * 0.5))
-          : worldAt(b, s, zChain - extDn, outChain);
-        const chainExtTop = (s) => isPlan
-          ? null
-          : worldAt(b, s, zChain + extUp, outChain);
-
-        segs.push(Object.assign({
-          key: 'left_' + first.id,
-          kind: 'left',
-          editable: true,
-          wallId: wall.id,
-          wallCode: wCode,
-          openingId: first.id,
-          openingCode: first.code,
-          title: wCode + ' · 좌여유 (' + first.code + (hasInset ? ', 내경' : '') + ')',
-          label: fmtMm(leftClear),
-          value: leftClear,
-          p1: worldAt(b, insets.clearStart, zChain, outChain),
-          p2: worldAt(b, first.start, zChain, outChain),
-          e1: chainExt(insets.clearStart),
-          e2: chainExt(first.start),
-          et1: chainExtTop(insets.clearStart),
-          et2: chainExtTop(first.start)
-        }, meta));
-
-        for (let i = 0; i < ops.length; i += 1) {
-          const op = ops[i];
-          segs.push(Object.assign({
-            key: 'width_' + op.id,
-            kind: 'width',
-            editable: true,
-            wallId: wall.id,
-            wallCode: wCode,
-            openingId: op.id,
-            openingCode: op.code,
-            title: wCode + ' · ' + op.code + ' 폭',
-            label: fmtMm(op.width),
-            value: Math.round(op.width),
-            p1: worldAt(b, op.start, zChain, outChain),
-            p2: worldAt(b, op.end, zChain, outChain),
-            e1: chainExt(op.start),
-            e2: chainExt(op.end),
-            et1: chainExtTop(op.start),
-            et2: chainExtTop(op.end)
-          }, meta));
-
-          if (i < ops.length - 1) {
-            const nxt = ops[i + 1];
-            const gap = Math.max(0, Math.round(nxt.start - op.end));
-            segs.push(Object.assign({
-              key: 'gap_' + op.id + '_' + nxt.id,
-              kind: 'gap',
-              editable: true,
-              wallId: wall.id,
-              wallCode: wCode,
-              prevOpeningId: op.id,
-              openingId: nxt.id,
-              openingCode: nxt.code,
-              title: wCode + ' · 사이간격 (' + op.code + '→' + nxt.code + ')',
-              label: fmtMm(gap),
-              value: gap,
-              p1: worldAt(b, op.end, zChain, outChain),
-              p2: worldAt(b, nxt.start, zChain, outChain),
-              e1: chainExt(op.end),
-              e2: chainExt(nxt.start),
-              et1: chainExtTop(op.end),
-              et2: chainExtTop(nxt.start)
-            }, meta));
-          }
-        }
-
-        const last = ops[ops.length - 1];
-        const rightClear = Math.max(0, Math.round(insets.clearEnd - last.end));
-        segs.push(Object.assign({
-          key: 'right_' + last.id,
-          kind: 'right',
-          editable: true,
-          wallId: wall.id,
-          wallCode: wCode,
-          openingId: last.id,
-          openingCode: last.code,
-          title: wCode + ' · 우여유 (' + last.code + (hasInset ? ', 내경' : '') + ')',
-          label: fmtMm(rightClear),
-          value: rightClear,
-          p1: worldAt(b, last.end, zChain, outChain),
-          p2: worldAt(b, insets.clearEnd, zChain, outChain),
-          e1: chainExt(last.end),
-          e2: chainExt(insets.clearEnd),
-          et1: chainExtTop(last.end),
-          et2: chainExtTop(insets.clearEnd)
-        }, meta));
+      const wDiv = global.HashinWallDividers;
+      const dividers = wDiv ? wDiv.computeWallDividers(wall, b, doc.walls, insets) : [];
+      meta.dividers = dividers;
+      if (wDiv && (ops.length > 0 || dividers.length > 0)) {
+        const chainSegs = wDiv.buildDividedChain(wall, b, ops, dividers, insets, meta, {
+          isPlan, outChain, zChain, extUp, extDn
+        });
+        for (let ci = 0; ci < chainSegs.length; ci += 1) segs.push(chainSegs[ci]);
       }
 
       // Wall-hosted MEP markers
@@ -358,7 +271,7 @@
         if (!valid) continue;
 
         const isMep = s.kind === 'mepOffset' || s.kind === 'mepZ' || s.kind === 'mepLeft' || s.kind === 'mepRight' || s.kind === 'mepX' || s.kind === 'mepY';
-        const lineCls = s.kind === 'total' ? 'temp-dim-line total' : (isMep ? 'temp-dim-line mep' : 'temp-dim-line');
+        const lineCls = (s.kind === 'total' || s.kind === 'span') ? 'temp-dim-line total' : (isMep ? 'temp-dim-line mep' : 'temp-dim-line');
         svgEl.appendChild(makeSvgLine(a.x, a.y, c.x, c.y, lineCls));
 
         // Extension lines along wall face / door jambs
