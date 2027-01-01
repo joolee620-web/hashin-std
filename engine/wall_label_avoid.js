@@ -86,16 +86,19 @@
     if (!Array.isArray(badgeEntries) || badgeEntries.length === 0) return;
     const opLayer = document.getElementById('openingLabelLayer');
     const obstacleRects = [];
-    if (opLayer) {
-      const ops = opLayer.querySelectorAll('.opening-code-badge');
-      for (let i = 0; i < ops.length; i += 1) {
-        const el = ops[i];
+    const pushVisible = (selector) => {
+      const els = document.querySelectorAll(selector);
+      for (let i = 0; i < els.length; i += 1) {
+        const el = els[i];
         if (!el.hidden) {
           const r = el.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) obstacleRects.push(r);
         }
       }
-    }
+    };
+    if (opLayer) pushVisible('#openingLabelLayer .opening-code-badge');
+    pushVisible('#mepLabelLayer .mep-badge');
+    pushVisible('#mepLabelLayer .mep-symbol');
     if (obstacleRects.length === 0) return;
 
     const pad = 4;

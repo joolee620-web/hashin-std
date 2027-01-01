@@ -46,9 +46,48 @@
       return null;
     }
 
+    function clampBeamEndpoints(s, e, walls) {
+      const sx = Number(s.x) || 0, sy = Number(s.y) || 0;
+      const ex = Number(e.x) || 0, ey = Number(e.y) || 0;
+      const mx = (sx + ex) * 0.5, my = (sy + ey) * 0.5;
+      const list = Array.isArray(walls) ? walls : [];
+      const clampRay = (tx, ty) => {
+        const rdx = tx - mx, rdy = ty - my;
+        const rlen = Math.hypot(rdx, rdy);
+        if (rlen < 10) return { x: tx, y: ty };
+        const ux = rdx / rlen, uy = rdy / rlen;
+        let bestT = rlen;
+        for (let i = 0; i < list.length; i += 1) {
+          const w = list[i];
+          if (!w || !w.p1 || !w.p2) continue;
+          const x1 = Number(w.p1.x), y1 = Number(w.p1.y);
+          const x2 = Number(w.p2.x), y2 = Number(w.p2.y);
+          const wx = x2 - x1, wy = y2 - y1;
+          const wlen = Math.hypot(wx, wy);
+          if (wlen < 10) continue;
+          const denom = rdx * wy - rdy * wx;
+          if (Math.abs(denom) < 1e-4) continue;
+          const t = ((x1 - mx) * wy - (y1 - my) * wx) / denom;
+          const u = ((x1 - mx) * rdy - (y1 - my) * rdx) / denom;
+          if (t > 0.05 && t < 1.0 && u >= -0.02 && u <= 1.02) {
+            const dot = Math.abs(ux * (wx / wlen) + uy * (wy / wlen));
+            const sinT = Math.max(0.25, Math.sqrt(Math.max(0, 1 - dot * dot)));
+            const halfT = (Math.max(10, Number(w.thicknessMm) || 120) * 0.5) / sinT;
+            const hitDist = t * rlen - halfT;
+            if (hitDist > 50 && hitDist < bestT) bestT = hitDist;
+          }
+        }
+        return { x: mx + ux * bestT, y: my + uy * bestT };
+      };
+      return { s: clampRay(sx, sy), e: clampRay(ex, ey) };
+    }
+
     function makeBeamObject(beam, isSelected, isGhost, isPlan) {
-      const s = beam.start || { x: 0, y: 0 };
-      const e = beam.end || { x: 0, y: 0 };
+      const snap = global.HashinState && global.HashinState.getSnapshot();
+      const walls = (snap && snap.doc && snap.doc.walls) || [];
+      const clamped = clampBeamEndpoints(beam.start || { x: 0, y: 0 }, beam.end || { x: 0, y: 0 }, walls);
+      const s = clamped.s;
+      const e = clamped.e;
       const dx = (Number(e.x) || 0) - (Number(s.x) || 0);
       const dy = (Number(e.y) || 0) - (Number(s.y) || 0);
       const len = Math.max(10, Math.hypot(dx, dy));

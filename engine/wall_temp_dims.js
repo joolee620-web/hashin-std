@@ -409,23 +409,58 @@
         el.style.top = Math.round(my) + 'px';
         el.hidden = false;
 
-        if (!isMep && s.kind !== 'total') {
-          chainPills.push({ el, mx, my });
+        if (s.kind !== 'total') {
+          chainPills.push({ el, mx, my, isMep });
         }
       }
 
-      // Prevent adjacent chain pills from overlapping on narrow 390px viewports
-      chainPills.sort((u, v) => u.mx - v.mx);
-      for (let i = 1; i < chainPills.length; i += 1) {
-        const prev = chainPills[i - 1];
-        const cur = chainPills[i];
-        if (Math.abs(cur.mx - prev.mx) < 42 && Math.abs(cur.my - prev.my) < 18) {
-          const shift = (prev._stagger === -1) ? 1 : -1;
-          cur._stagger = shift;
-          cur.my += shift * 22;
-          cur.el.classList.add('compact');
-          cur.el.style.top = Math.round(cur.my) + 'px';
+      // Unified screen-space repulsion pass over ALL temp-dim pills (chain + MEP)
+      const mepObstacles = [];
+      const mepLayer = document.getElementById('mepLabelLayer');
+      if (mepLayer) {
+        mepLayer.querySelectorAll('.mep-badge').forEach((mb) => {
+          if (!mb.hidden) {
+            const r = mb.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) mepObstacles.push(r);
+          }
+        });
+      }
+      const placed = mepObstacles.slice();
+      const pad = 4;
+      const vw = global.innerWidth || 1440;
+      const vh = global.innerHeight || 900;
+      const tries = [
+        [0, 0], [0, -24], [0, 24], [0, -48], [0, 48],
+        [36, -24], [-36, -24], [36, 24], [-36, 24],
+        [0, -72], [0, 72], [44, 0], [-44, 0],
+        [0, -96], [0, 96], [68, -24], [-68, -24],
+        [68, 24], [-68, 24], [0, -120], [0, 120]
+      ];
+      chainPills.sort((u, v) => (u.mx - v.mx) || (u.my - v.my));
+      for (let i = 0; i < chainPills.length; i += 1) {
+        const p = chainPills[i];
+        const r0 = p.el.getBoundingClientRect();
+        const hw = Math.max(18, (r0.width || 40) * 0.5);
+        const hh = Math.max(10, (r0.height || 20) * 0.5);
+        let best = { x: p.mx, y: p.my, ov: Infinity };
+        for (let k = 0; k < tries.length; k += 1) {
+          const cx = Math.max(hw + 4, Math.min(vw - hw - 4, p.mx + tries[k][0]));
+          const cy = Math.max(hh + 56, Math.min(vh - hh - 40, p.my + tries[k][1]));
+          const c = { left: cx - hw, right: cx + hw, top: cy - hh, bottom: cy + hh };
+          let ov = 0;
+          for (let j = 0; j < placed.length; j += 1) {
+            const o = placed[j];
+            const ox = Math.max(0, Math.min(c.right + pad, o.right) - Math.max(c.left - pad, o.left));
+            const oy = Math.max(0, Math.min(c.bottom + pad, o.bottom) - Math.max(c.top - pad, o.top));
+            ov += ox * oy;
+          }
+          if (ov === 0) { best = { x: cx, y: cy, ov: 0 }; break; }
+          if (ov < best.ov) best = { x: cx, y: cy, ov };
         }
+        p.el.style.left = Math.round(best.x) + 'px';
+        p.el.style.top = Math.round(best.y) + 'px';
+        if (best.x !== p.mx || best.y !== p.my) p.el.classList.add('compact');
+        placed.push({ left: best.x - hw, right: best.x + hw, top: best.y - hh, bottom: best.y + hh });
       }
 
       pillPool.forEach((el, k) => {

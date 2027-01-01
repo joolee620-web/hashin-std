@@ -262,5 +262,15 @@
 
 /* Ensure toast never overlaps #mepDraftBar */
 .app-root:has(#mepDraftBar:not([hidden])) .toast {
-  bottom: calc(132px + var(--safe-bottom));
+  bottom: calc(144px + var(--safe-bottom));
+}
+@media (max-width: 1280px) {
+  .app-root:has(#mepDraftBar:not([hidden])) .toast {
+    bottom: calc(196px + var(--safe-bottom));
+  }
+}
+@media (max-width: 640px) {
+  .app-root:has(#mepDraftBar:not([hidden])) .toast {
+    bottom: calc(212px + var(--safe-bottom));
+  }
 }
