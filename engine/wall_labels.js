@@ -160,7 +160,9 @@
       const viewMode = world.getViewMode();
       const showBadges = viewMode === 'plan';
       const walls = (snap.doc && Array.isArray(snap.doc.walls)) ? snap.doc.walls : [];
+      const openings = (snap.doc && Array.isArray(snap.doc.openings)) ? snap.doc.openings : [];
       const activeIds = new Set();
+      const placedEntries = [];
 
       if (!showBadges) {
         badgePool.forEach((el) => { el.hidden = true; });
@@ -196,15 +198,20 @@
           const out = global.HashinDimAuto.getOutwardNormal(w, global.HashinDimAuto.computeCentroid(walls));
           inNx = -out.nx; inNy = -out.ny;
         }
-        const px = b.mx + inNx * offsetMm;
-        const py = b.my + inNy * offsetMm;
-        const sc = projectPoint(px, py, b.height + 10);
+        const avoid = global.HashinWallLabelAvoid;
+        const wp = avoid ? avoid.pickWallLabelPos(w, b, inNx, inNy, offsetMm, openings) : { x: b.mx + inNx * offsetMm, y: b.my + inNy * offsetMm };
+        const sc = projectPoint(wp.x, wp.y, b.height + 10);
         const visible = sc.z >= -1 && sc.z <= 1 && sc.x >= -40 && sc.x <= global.innerWidth + 40 && sc.y >= -40 && sc.y <= global.innerHeight + 40;
         el.hidden = !visible;
         if (visible) {
           el.style.left = Math.round(sc.x) + 'px';
           el.style.top = Math.round(sc.y) + 'px';
+          placedEntries.push({ el, x: sc.x, y: sc.y, tx: b.ux, ty: -b.uy });
         }
+      }
+
+      if (global.HashinWallLabelAvoid && placedEntries.length > 0) {
+        global.HashinWallLabelAvoid.avoidScreenOverlaps(placedEntries);
       }
 
       badgePool.forEach((el, id) => {
