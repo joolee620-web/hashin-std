@@ -38,7 +38,8 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0f17);
-    scene.fog = new THREE.Fog(0x0b0f17, 18000, 44000);
+    const depthFog = new THREE.Fog(0x0b0f17, 18000, 44000);
+    scene.fog = depthFog;
 
     const perspCamera = new THREE.PerspectiveCamera(42, width / height, 50, 140000);
     perspCamera.up.set(0, 0, 1);
@@ -128,6 +129,7 @@
         perspCamera.updateProjectionMatrix();
         worldState.activeCamera = perspCamera;
       }
+      scene.fog = worldState.viewMode === '3d' ? depthFog : null;
       syncGridPosition();
     }
 
@@ -146,12 +148,17 @@
         render();
         return;
       }
+      const rawCx = Number(frame.cx);
+      const rawCy = Number(frame.cy);
+      const rawCz = Number(frame.cz);
+      const rawNx = Number(frame.nx);
+      const rawNy = Number(frame.ny);
       worldState.elevationFrame = {
-        cx: Number(frame.cx) || 0,
-        cy: Number(frame.cy) || 0,
-        cz: Number(frame.cz) || 1200,
-        nx: Number(frame.nx) || 0,
-        ny: Number(frame.ny) || -1
+        cx: Number.isFinite(rawCx) ? rawCx : 0,
+        cy: Number.isFinite(rawCy) ? rawCy : 0,
+        cz: Number.isFinite(rawCz) ? rawCz : 1200,
+        nx: Number.isFinite(rawNx) ? rawNx : 0,
+        ny: Number.isFinite(rawNy) ? rawNy : -1
       };
       if (Number.isFinite(frame.halfExtent) && frame.halfExtent > 0) {
         worldState.orthoHalf = Math.max(600, Math.min(32000, frame.halfExtent));

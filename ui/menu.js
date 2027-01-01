@@ -98,6 +98,7 @@
         updateToggleBadge('centerlineToggleBadge', centerVisible);
         if (ctx.world && !ctx.world.isFallback && global.HashinGeometry) {
           global.HashinGeometry.syncDocument(ctx.world, global.HashinState.getSnapshot().doc);
+          if (global.HashinApp && global.HashinApp.wallLabels) global.HashinApp.wallLabels.sync();
         }
         ctx.showToast(centerVisible ? '센터선 표시 ON' : '센터선 표시 OFF');
       });

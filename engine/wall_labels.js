@@ -251,6 +251,79 @@
       });
     }
 
+    function applyElevationVisibility(selWall, isIsolate, isGhost) {
+      if (!world.entityGroup) return;
+      const children = world.entityGroup.children;
+      for (let i = 0; i < children.length; i += 1) {
+        const child = children[i];
+        if (child.userData && child.userData.type === 'wall') {
+          const mat = child.material;
+          if (!isIsolate || child.userData.id === selWall.id) {
+            child.visible = true;
+            if (mat) {
+              const changed = mat.transparent !== false || mat.depthWrite !== true;
+              mat.transparent = false;
+              mat.opacity = 1;
+              mat.depthWrite = true;
+              if (changed) mat.needsUpdate = true;
+            }
+          } else if (isGhost) {
+            child.visible = true;
+            if (mat) {
+              const changed = mat.transparent !== true || mat.depthWrite !== false;
+              mat.transparent = true;
+              mat.opacity = 0.14;
+              mat.depthWrite = false;
+              if (changed) mat.needsUpdate = true;
+            }
+            if (THREE.EdgesGeometry) {
+              const gEdgeGeo = new THREE.EdgesGeometry(child.geometry);
+              const gEdgeMat = new THREE.LineBasicMaterial({
+                color: 0x94a3b8,
+                transparent: true,
+                opacity: 0.16,
+                depthWrite: false
+              });
+              const gEdges = new THREE.LineSegments(gEdgeGeo, gEdgeMat);
+              gEdges.name = 'ghostWallOutline';
+              gEdges.renderOrder = 3;
+              overlayGroup.add(gEdges);
+            }
+          } else {
+            child.visible = false;
+          }
+        } else if (child.name === 'wallOutlines' || child.name === 'wallCenterlines') {
+          child.visible = !isIsolate;
+        }
+      }
+      if (isIsolate && selWall && global.HashinStorage && global.HashinStorage.loadCenterlineVisible()) {
+        const b = wallBasis(selWall);
+        if (b) {
+          const zs = [b.height + 4, -4];
+          for (let zi = 0; zi < zs.length; zi += 1) {
+            const cGeo = new THREE.BufferGeometry().setFromPoints([
+              new THREE.Vector3(selWall.p1.x, selWall.p1.y, zs[zi]),
+              new THREE.Vector3(selWall.p2.x, selWall.p2.y, zs[zi])
+            ]);
+            const cMat = new THREE.LineDashedMaterial({
+              color: 0xf1f5f9,
+              transparent: true,
+              opacity: 0.9,
+              dashSize: 160,
+              gapSize: 110,
+              depthTest: false,
+              depthWrite: false
+            });
+            const cLine = new THREE.Line(cGeo, cMat);
+            cLine.name = 'selectedWallCenterline';
+            cLine.computeLineDistances();
+            cLine.renderOrder = 60;
+            overlayGroup.add(cLine);
+          }
+        }
+      }
+    }
+
     function syncAll() {
       const snap = global.HashinState.getSnapshot();
       const selWall = findWallById(snap.selectedId);
@@ -258,7 +331,9 @@
         global.HashinState.setSelectedId(null);
         return;
       }
+      const isIsolate = snap.viewMode === 'elevation' && Boolean(selWall);
       buildSelectionOverlay(selWall, snap.selectedWallFace);
+      applyElevationVisibility(selWall, isIsolate, Boolean(snap.ghostMode));
       syncBadges();
       world.scheduleRender();
     }

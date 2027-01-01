@@ -289,12 +289,30 @@
     }
 
     const ghostBtn = document.getElementById('zoneGhostBtn');
+    const allZoneBtn = document.querySelector('.zone-pill[data-zone="all"]');
+    function syncGhostUI(active) {
+      const on = Boolean(active);
+      if (ghostBtn) {
+        ghostBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        ghostBtn.classList.toggle('active', on);
+      }
+      if (allZoneBtn) {
+        allZoneBtn.classList.toggle('active', !on);
+      }
+    }
     if (ghostBtn) {
       ghostBtn.addEventListener('click', () => {
-        const active = ghostBtn.getAttribute('aria-pressed') !== 'true';
-        ghostBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        ghostBtn.classList.toggle('active', active);
-        showToast(active ? '고스트 모드 준비됨 (v0.4.0 구역 연동)' : '고스트 모드 해제');
+        const next = !global.HashinState.getSnapshot().ghostMode;
+        global.HashinState.setGhostMode(next);
+        syncGhostUI(next);
+        showToast(next ? '고스트 모드 ON' : '고스트 모드 OFF');
+      });
+    }
+    if (allZoneBtn) {
+      allZoneBtn.addEventListener('click', () => {
+        global.HashinState.setGhostMode(false);
+        syncGhostUI(false);
+        showToast('전체 표시 (고스트 해제)');
       });
     }
 
@@ -379,7 +397,7 @@
       if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo' || reason === 'restore') {
         if (!world.isFallback) global.HashinGeometry.syncDocument(world, snapshot.doc);
         if (reason !== 'reset' && reason !== 'restore') global.HashinStorage.saveDocument(snapshot.doc);
-        if (reason === 'reset') { if (wallDrafter) { wallDrafter.setThicknessMm(120); wallDrafter.endChain(true); } syncThickUI(120); }
+        if (reason === 'reset') { if (wallDrafter) { wallDrafter.setThicknessMm(120); wallDrafter.endChain(true); } syncThickUI(120); syncGhostUI(false); }
         updateWallDraftBar(snapshot.appMode, snapshot.activeTool, wallDrafter);
         if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation') wallLabels.applyElevation(); }
         updateWallElevHud(snapshot);
@@ -389,8 +407,9 @@
         if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
         updateWallElevHud(snapshot);
       }
-      if (reason === 'selection' || reason === 'wallFace') {
-        if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation') wallLabels.applyElevation(); }
+      if (reason === 'selection' || reason === 'wallFace' || reason === 'ghost') {
+        if (reason === 'ghost') syncGhostUI(snapshot.ghostMode);
+        if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation' && reason !== 'ghost') wallLabels.applyElevation(); }
         updateWallElevHud(snapshot);
       }
       if (reason === 'tool' || reason === 'appMode') {

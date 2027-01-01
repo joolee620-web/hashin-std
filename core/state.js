@@ -19,6 +19,7 @@
     viewMode: '3d',
     selectedId: null,
     selectedWallFace: 'front',
+    ghostMode: false,
     menuOpen: false,
     bleStatus: '',
     bleBadge: '연결'
@@ -48,6 +49,7 @@
       viewMode: state.viewMode,
       selectedId: state.selectedId,
       selectedWallFace: state.selectedWallFace,
+      ghostMode: state.ghostMode,
       menuOpen: state.menuOpen,
       bleStatus: state.bleStatus,
       bleBadge: state.bleBadge,
@@ -83,6 +85,7 @@
     redoStack.length = 0;
     state.selectedId = null;
     state.selectedWallFace = 'front';
+    state.ghostMode = false;
     state.activeZoneId = 'all';
     state.doc = global.HashinSchema.createEmptyDocument();
     emit('reset');
@@ -145,6 +148,7 @@
     if (state.selectedId === next) return;
     state.selectedId = next;
     if (next) state.selectedWallFace = 'front';
+    state.ghostMode = false;
     emit('selection');
   }
 
@@ -153,6 +157,13 @@
     if (state.selectedWallFace === next) return;
     state.selectedWallFace = next;
     emit('wallFace');
+  }
+
+  function setGhostMode(enabled) {
+    const next = Boolean(enabled);
+    if (state.ghostMode === next) return;
+    state.ghostMode = next;
+    emit('ghost');
   }
 
   function setBleState(status, badgeText) {
@@ -175,6 +186,7 @@
     setMenuOpen,
     setSelectedId,
     setSelectedWallFace,
+    setGhostMode,
     setBleState
   };
 })(window);
