@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.6.11';
+const CACHE_NAME = 'hashin-std-v0.6.12';
 
 const CORE_ASSETS = [
   './',
@@ -53,7 +53,9 @@ const CORE_ASSETS = [
   './engine/wall_resize.js',
   './engine/wall_temp_dims.js',
   './ui/hide_ui.js',
-  './ui/wall_dim_editor.js'
+  './ui/wall_dim_editor.js',
+  './engine/room_square.js',
+  './ui/room_square_ui.js'
 ];
 
 self.addEventListener('install', (event) => {
