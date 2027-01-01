@@ -2,6 +2,7 @@
   'use strict';
 
   function init(ctx) {
+    if (global.HashinApp && global.HashinApp.dims) return global.HashinApp.dims;
     const world = ctx.world;
     const interact = ctx.interact;
     const showToast = ctx.showToast || function () {};
@@ -115,6 +116,9 @@
         updateSelectHud(snap);
       }
       if (reason === 'tool' || reason === 'appMode') {
+        if (snap.appMode === 'measure' && snap.activeTool === 'dim' && snap.selectedId) {
+          global.HashinState.setSelectedId(null);
+        }
         updateBar(snap);
         if (interact) interact.syncCursor();
       }

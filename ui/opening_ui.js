@@ -182,6 +182,9 @@ const openingHud = global.HashinOpeningHud ? global.HashinOpeningHud.initHud({ o
       global.HashinApp.openingView = openingView;
       global.HashinApp.openingDrafter = openingDrafter;
     }
+    if (global.HashinDimUI && typeof global.HashinDimUI.init === 'function') {
+      global.HashinDimUI.init({ world, interact, showToast });
+    }
     return { openingView, openingDrafter };
   }
 

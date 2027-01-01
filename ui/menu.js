@@ -120,12 +120,6 @@
       });
     }
 
-    if (global.HashinDimUI && typeof global.HashinDimUI.init === 'function') {
-      queueMicrotask(() => {
-        global.HashinDimUI.init(ctx);
-      });
-    }
-
     if (btnFs) {
       btnFs.addEventListener('click', () => {
         fsEnabled = !fsEnabled;
