@@ -64,16 +64,21 @@
       if (!wall || !b) { closeEditor(); return false; }
 
       const ops = (nextDoc.openings || []).filter((o) => o && o.wallId === wall.id)
-        .sort((a, c) => (Number(a.offsetMm) || 0) - (Number(c.offsetMm) || 0));
-      const opCenter = (o) => (Number.isFinite(Number(o.offsetMm)) ? Number(o.offsetMm) : b.len * 0.5);
-      const opStart = (o) => opCenter(o) - (Number(o.widthMm) || 800) * 0.5;
-      const opEnd = (o) => opCenter(o) + (Number(o.widthMm) || 800) * 0.5;
+        .sort((a, c) => (Number(a.offsetMm) || b.len * 0.5) - (Number(c.offsetMm) || b.len * 0.5));
+      const opWidth = (o) => { const v = Number(o.widthMm); return Number.isFinite(v) && v > 0 ? Math.round(v) : 900; };
+      const opCenter = (o) => {
+        const half = opWidth(o) * 0.5;
+        const raw = Number(o.offsetMm) || (b.len * 0.5);
+        return Math.max(half, Math.min(b.len - half, raw));
+      };
+      const opStart = (o) => opCenter(o) - opWidth(o) * 0.5;
+      const opEnd = (o) => opCenter(o) + opWidth(o) * 0.5;
 
       const k = activeSeg.kind;
       if (k === 'left') {
         const op = ops.find((o) => o.id === activeSeg.openingId);
         if (!op) { closeEditor(); return false; }
-        const wMm = Math.round(Number(op.widthMm) || 800);
+        const wMm = opWidth(op);
         const idx = ops.indexOf(op);
         const maxStart = idx < ops.length - 1
           ? Math.round(opStart(ops[idx + 1]) - wMm)
@@ -90,7 +95,7 @@
       } else if (k === 'right') {
         const op = ops.find((o) => o.id === activeSeg.openingId);
         if (!op) { closeEditor(); return false; }
-        const wMm = Math.round(Number(op.widthMm) || 800);
+        const wMm = opWidth(op);
         const newStart = Math.round(b.len - val - wMm);
         if (newStart < 0) {
           showToast('벽 길이를 초과해');
@@ -110,7 +115,7 @@
         const nxt = ops.find((o) => o.id === activeSeg.openingId);
         if (!prev || !nxt) { closeEditor(); return false; }
         const prevEnd = Math.round(opEnd(prev));
-        const nxtW = Math.round(Number(nxt.widthMm) || 800);
+        const nxtW = opWidth(nxt);
         const newStart = prevEnd + val;
         if (newStart + nxtW > Math.round(b.len)) {
           showToast('벽 길이를 초과해');

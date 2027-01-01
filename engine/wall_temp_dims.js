@@ -87,9 +87,10 @@
       const ops = (Array.isArray(doc.openings) ? doc.openings : [])
         .filter((o) => o && o.wallId === wall.id && !isHidden(o.id))
         .map((o) => {
-          const width = Math.max(50, Math.round(Number(o.widthMm) || 800));
+          const rawW = Number(o.widthMm);
+          const width = Number.isFinite(rawW) && rawW > 0 ? Math.max(50, Math.round(rawW)) : 900;
           const half = width * 0.5;
-          const rawCenter = Number.isFinite(Number(o.offsetMm)) ? Number(o.offsetMm) : (b.len * 0.5);
+          const rawCenter = Number(o.offsetMm) || (b.len * 0.5);
           const center = Math.max(half, Math.min(b.len - half, rawCenter));
           const start = Math.round(center - half);
           const end = Math.round(center + half);
