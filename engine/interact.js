@@ -138,7 +138,7 @@
     function onPointerMove(e) {
       if (!activePointers.has(e.pointerId)) {
         if (isDraftingActive() && !panMode && draftHandler.handleHover) {
-          draftHandler.handleHover(e.clientX, e.clientY);
+          draftHandler.handleHover(e.clientX, e.clientY, e.pointerType);
         }
         return;
       }
@@ -172,7 +172,7 @@
 
       if (mode === 'draft-candidate') {
         if (isDraftingActive() && draftHandler.handleHover) {
-          draftHandler.handleHover(e.clientX, e.clientY);
+          draftHandler.handleHover(e.clientX, e.clientY, e.pointerType);
         }
         if (movedDist > TAP_SLOP_PX && e.pointerType === 'mouse' && world.getViewMode() === '3d') {
           mode = 'orbit';
@@ -211,7 +211,7 @@
       activePointers.delete(e.pointerId);
 
       if (wasDraft && isTap && isDraftingActive() && !panMode && draftHandler.handleTap) {
-        draftHandler.handleTap(e.clientX, e.clientY);
+        draftHandler.handleTap(e.clientX, e.clientY, e.pointerType);
       } else if (wasSelect && isTap && selectHandler && !panMode && !isDraftingActive()) {
         selectHandler(e.clientX, e.clientY);
       }

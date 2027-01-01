@@ -1,6 +1,17 @@
 (function (global) {
   'use strict';
 
+  function fmtMm(v) {
+    return Math.round(Number(v) || 0).toLocaleString('ko-KR');
+  }
+
+  function snapGlyph(kind) {
+    if (kind === 'corner' || kind === 'endpoint') return '□';
+    if (kind === 'mid') return '◇';
+    if (kind === 'ortho') return '┼';
+    return '○';
+  }
+
   function init(ctx) {
     if (global.HashinApp && global.HashinApp.dims) return global.HashinApp.dims;
     const world = ctx.world;
@@ -17,6 +28,16 @@
       (document.getElementById('app') || document.body).appendChild(labelLayer);
     }
 
+    let touchPill = document.getElementById('dimSnapFloat');
+    if (!touchPill) {
+      touchPill = document.createElement('div');
+      touchPill.id = 'dimSnapFloat';
+      touchPill.className = 'dim-snap-float';
+      touchPill.hidden = true;
+      touchPill.setAttribute('aria-hidden', 'true');
+      (document.getElementById('app') || document.body).appendChild(touchPill);
+    }
+
     const bar = document.getElementById('dimDraftBar');
     const readout = document.getElementById('dimLiveReadout');
     const undoBtn = document.getElementById('dimUndoBtn');
@@ -26,11 +47,49 @@
     const selLen = document.getElementById('dimSelLen');
     const selDelBtn = document.getElementById('dimDeleteBtn');
 
+    function updateTouchPill(info) {
+      if (!touchPill) return;
+      if (!info) { touchPill.hidden = true; return; }
+      const glyph = snapGlyph(info.kind);
+      const txt = glyph + ' ' + info.label + (info.distMm !== null ? ' · ' + fmtMm(info.distMm) + 'mm' : '');
+      touchPill.textContent = txt;
+      touchPill.className = 'dim-snap-float' + (info.ortho ? ' ortho' : (info.snapped ? ' snapped' : ''));
+      const px = Math.max(72, Math.min(global.innerWidth - 72, Math.round(info.x)));
+      const py = Math.max(56, Math.min(global.innerHeight - 130, Math.round(info.y - 52)));
+      touchPill.style.left = px + 'px';
+      touchPill.style.top = py + 'px';
+      touchPill.hidden = false;
+    }
+
     const autoDim = global.HashinDimAuto.createAutoDimensions(world, labelLayer);
     const manualDim = global.HashinDimManual.createManualDimensions(world, interact, labelLayer, {
       showToast,
-      onLiveChange: (txt) => { if (readout) readout.textContent = txt || '시작점 탭'; }
+      onLiveChange: (txt) => { if (readout) readout.textContent = txt || '시작점 탭'; },
+      onTouchPill: updateTouchPill
     });
+
+    // Wire compact snap-mode toggle chip inside #dimDraftBar (전체 -> 중심 -> 외곽)
+    let modeBtn = document.getElementById('dimSnapModeBtn');
+    const modeLabels = { all: '전체', center: '중심', outer: '외곽' };
+    const modeOrder = ['all', 'center', 'outer'];
+    if (bar && !modeBtn) {
+      modeBtn = document.createElement('button');
+      modeBtn.type = 'button';
+      modeBtn.id = 'dimSnapModeBtn';
+      modeBtn.className = 'wall-bar-btn dim-snap-mode-btn';
+      modeBtn.textContent = modeLabels.all;
+      modeBtn.setAttribute('aria-label', '스냅 기준 전환');
+      bar.insertBefore(modeBtn, readout || bar.firstChild);
+    }
+    if (modeBtn) {
+      modeBtn.addEventListener('click', () => {
+        const cur = manualDim.getSnapMode();
+        const next = modeOrder[(modeOrder.indexOf(cur) + 1) % modeOrder.length];
+        manualDim.setSnapMode(next);
+        modeBtn.textContent = modeLabels[next];
+        showToast('스냅: ' + modeLabels[next]);
+      });
+    }
 
     function syncAll() {
       autoDim.sync();
@@ -54,7 +113,7 @@
       selHud.hidden = !show;
       if (!dm || !show) return;
       if (selCode) selCode.textContent = dm.code || 'DM?';
-      if (selLen) selLen.textContent = Math.round(dm.lengthMm || dm.valueMm || 0).toLocaleString('ko-KR') + 'mm';
+      if (selLen) selLen.textContent = fmtMm(dm.lengthMm || dm.valueMm || 0) + 'mm';
     }
 
     if (undoBtn) {
@@ -79,7 +138,6 @@
       if (manualDim.getSelectedDim()) { e.preventDefault(); manualDim.deleteSelectedDim(); }
     });
 
-    // Chain selectHandler cleanly so tapping a manual dim selects it first
     if (interact) {
       const prevSelect = function (x, y) {
         const s = global.HashinState.getSnapshot();
