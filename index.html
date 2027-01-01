@@ -9,6 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/draft_bars.css">
+  <link rel="stylesheet" href="./css/openings.css">
 </head>
 <body>
   <div id="app" class="app-root" data-app-mode="measure">
@@ -18,7 +19,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.3.8</span>
+          <span class="brand-ver">v0.4.0</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -82,6 +83,9 @@
       <button type="button" class="menu-item" id="btnCameraFit">
         <span>카메라 초기화(Fit)</span>
       </button>
+      <button type="button" class="menu-item" id="btnHardReload">
+        <span>강력 새로고침</span>
+      </button>
       <button type="button" class="menu-item danger" id="btnResetAll">
         <span>전체 초기화</span>
       </button>
@@ -94,6 +98,7 @@
     <div id="wallLabelLayer" class="wall-label-layer" aria-hidden="true"></div>
     <div id="columnLabelLayer" class="column-label-layer" aria-hidden="true"></div>
     <div id="beamLabelLayer" class="beam-label-layer" aria-hidden="true"></div>
+    <div id="openingLabelLayer" class="opening-label-layer" aria-hidden="true"></div>
     <div id="wallElevHud" class="wall-elev-hud" hidden aria-label="선택 벽 입면 제어">
       <span id="wallElevCode" class="wall-elev-code">W1</span>
       <span class="wall-elev-sep" aria-hidden="true">·</span>
@@ -205,6 +210,47 @@
       <button type="button" id="colUndoBtn" class="wall-bar-btn">되돌리기</button>
       <button type="button" id="colCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="기둥 배치 종료" title="기둥 배치 종료">×</button>
     </div>
+    <div id="openingSelectHud" class="opening-select-hud" hidden aria-label="선택 개구부 제어">
+      <span id="opSelCode" class="wall-elev-code">D1</span>
+      <span class="wall-elev-sep" aria-hidden="true">·</span>
+      <span id="opSelDim" class="col-sel-dim">900×2100</span>
+      <button type="button" id="opFlipHingeBtn" class="hud-chip-btn">좌우</button>
+      <button type="button" id="opFlipSwingBtn" class="hud-chip-btn">앞뒤</button>
+      <button type="button" id="opDeleteBtn" class="elev-action-btn danger" aria-label="선택 개구부 삭제">삭제</button>
+    </div>
+    <div id="openingDraftBar" class="opening-draft-bar" hidden aria-label="개구부 배치 제어">
+      <div class="struct-mode-toggle" role="group" aria-label="개구부 유형">
+        <button type="button" id="opModeDoorBtn" class="struct-mode-btn active" aria-pressed="true">문</button>
+        <button type="button" id="opModeWinBtn" class="struct-mode-btn" aria-pressed="false">창문</button>
+      </div>
+      <div class="col-size-wrap">
+        <button type="button" id="opWidthBtn" class="wall-bar-btn" aria-expanded="false" aria-controls="opWidthPopover">폭 900</button>
+        <div id="opWidthPopover" class="col-size-popover" hidden aria-label="개구부 폭 선택">
+          <div id="opWidthPresets" class="op-presets-4"></div>
+          <label class="wall-thick-manual" for="opWidthInput">직접
+            <input type="text" id="opWidthInput" class="cad-inline-input col-size-input" value="900" aria-label="개구부 폭 직접 입력 (mm)">
+          </label>
+        </div>
+      </div>
+      <div class="col-size-wrap">
+        <button type="button" id="opHeightBtn" class="wall-bar-btn" aria-expanded="false" aria-controls="opHeightPopover">높이 2100</button>
+        <div id="opHeightPopover" class="col-size-popover" hidden aria-label="개구부 높이 입력">
+          <label class="wall-thick-manual" for="opHeightInput">높이(mm)
+            <input type="text" id="opHeightInput" class="cad-inline-input col-size-input" value="2100" aria-label="개구부 높이 입력 (mm)">
+          </label>
+        </div>
+      </div>
+      <div class="col-size-wrap">
+        <button type="button" id="opSillBtn" class="wall-bar-btn" aria-expanded="false" aria-controls="opSillPopover">턱 0</button>
+        <div id="opSillPopover" class="col-size-popover" hidden aria-label="개구부 하단 턱 높이 입력">
+          <label class="wall-thick-manual" for="opSillInput">턱(mm)
+            <input type="text" id="opSillInput" class="cad-inline-input col-size-input" value="0" aria-label="개구부 하단 턱 높이 입력 (mm)">
+          </label>
+        </div>
+      </div>
+      <button type="button" id="opUndoBtn" class="wall-bar-btn">되돌리기</button>
+      <button type="button" id="opCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="개구부 배치 종료" title="개구부 배치 종료">×</button>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <footer class="bottom-bar" aria-label="상태 표시줄">
@@ -237,6 +283,8 @@
   <script src="./engine/column_draft.js"></script>
   <script src="./engine/beam_view.js"></script>
   <script src="./engine/beam_draft.js"></script>
+  <script src="./engine/opening_view.js"></script>
+  <script src="./engine/opening_draft.js"></script>
   <script src="./engine/interact.js"></script>
   <script src="./ui/input_cad.js"></script>
   <script src="./ui/tool_rail.js"></script>
@@ -244,8 +292,9 @@
   <script src="./ui/column_ui.js"></script>
   <script src="./ui/beam_ui.js"></script>
   <script src="./ui/height_chip.js"></script>
+  <script src="./ui/opening_ui.js"></script>
   <script src="./ui/shell.js"></script>
   <!-- Removable test script -->
-  <script src="./dev/quick_size_test.js?v=0.3.8"></script>
+  <script src="./dev/quick_size_test.js?v=0.4.0"></script>
 </body>
 </html>

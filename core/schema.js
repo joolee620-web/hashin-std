@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.3.8';
+  const APP_VERSION = 'v0.4.0';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window'];
   const REF_FACES = ['inner', 'center'];
@@ -53,6 +53,28 @@
     if (typeof code !== 'string') return 0;
     const m = /^B(\d+)$/i.exec(code.trim());
     return m ? Number(m[1]) : 0;
+  }
+
+  function parseOpeningCodeNumber(code, kind) {
+    if (typeof code !== 'string') return 0;
+    const re = kind === 'window' ? /^WN(\d+)$/i : /^D(\d+)$/i;
+    const m = re.exec(code.trim());
+    return m ? Number(m[1]) : 0;
+  }
+
+  function nextOpeningCode(openings, kind) {
+    const isWin = kind === 'window';
+    let maxNum = 0;
+    if (Array.isArray(openings)) {
+      for (let i = 0; i < openings.length; i += 1) {
+        const o = openings[i];
+        const okind = (o && (o.kind === 'window' || o.type === 'window')) ? 'window' : 'door';
+        if ((isWin && okind !== 'window') || (!isWin && okind === 'window')) continue;
+        const n = parseOpeningCodeNumber(o && o.code, okind);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    return (isWin ? 'WN' : 'D') + (maxNum + 1);
   }
 
   function nextBeamCode(beams) {
@@ -219,14 +241,23 @@
   }
 
   function normalizeOpening(o) {
+    const kind = (o.kind === 'window' || o.type === 'window') ? 'window' : 'door';
+    const rawCode = toStr(o.code, '').trim();
+    const validCode = kind === 'window'
+      ? (/^WN\d+$/i.test(rawCode) ? ('WN' + Number(rawCode.slice(2))) : '')
+      : (/^D\d+$/i.test(rawCode) ? ('D' + Number(rawCode.slice(1))) : '');
     return {
       id: o.id,
+      code: validCode,
+      kind: kind,
       wallId: toStr(o.wallId, ''),
-      type: OPENING_TYPES.indexOf(o.type) >= 0 ? o.type : 'door',
+      type: OPENING_TYPES.indexOf(o.type) >= 0 ? o.type : kind,
       offsetMm: toNum(o.offsetMm, 0),
-      widthMm: toPosNum(o.widthMm, 900),
-      heightMm: toPosNum(o.heightMm, 2100),
-      sillMm: Math.max(0, toNum(o.sillMm, 0)),
+      widthMm: toPosNum(o.widthMm, kind === 'window' ? 1200 : 900),
+      heightMm: toPosNum(o.heightMm, kind === 'window' ? 1200 : 2100),
+      sillMm: Math.max(0, toNum(o.sillMm != null ? o.sillMm : (kind === 'window' ? 900 : 0), kind === 'window' ? 900 : 0)),
+      swingSide: o.swingSide === 'back' ? 'back' : 'front',
+      hingeSide: o.hingeSide === 'right' ? 'right' : 'left',
       zoneIds: dedupeStrings(o.zoneIds),
       dirtySync: Boolean(o.dirtySync)
     };
@@ -374,7 +405,28 @@
         usedBeamCodes.add(doc.beams[i].code);
       }
     }
-    doc.openings = dedupeById(input.openings, 'opn').map(normalizeOpening);
+    const wallIdSet = new Set(doc.walls.map((w) => w.id));
+    doc.openings = dedupeById(input.openings, 'opn').map(normalizeOpening).filter((o) => !o.wallId || wallIdSet.has(o.wallId));
+    const usedOp = new Set();
+    let maxD = 0, maxWN = 0;
+    for (let i = 0; i < doc.openings.length; i += 1) {
+      const o = doc.openings[i];
+      const n = parseOpeningCodeNumber(o.code, o.kind);
+      const pfx = o.kind === 'window' ? 'WN' : 'D';
+      if (n > 0 && !usedOp.has(pfx + n)) {
+        o.code = pfx + n; usedOp.add(o.code);
+        if (o.kind === 'window' && n > maxWN) maxWN = n;
+        if (o.kind !== 'window' && n > maxD) maxD = n;
+      } else { o.code = ''; }
+    }
+    for (let i = 0; i < doc.openings.length; i += 1) {
+      const o = doc.openings[i];
+      if (!o.code) {
+        if (o.kind === 'window') { maxWN += 1; o.code = 'WN' + maxWN; }
+        else { maxD += 1; o.code = 'D' + maxD; }
+        usedOp.add(o.code);
+      }
+    }
     doc.objects = dedupeById(input.objects, 'obj').map(normalizeObject);
     doc.dimensions = dedupeById(input.dimensions, 'dim').map(normalizeDimension);
     doc.markups = dedupeById(input.markups, 'mkp').map(normalizeMarkup);
@@ -396,6 +448,8 @@
     nextColumnCode,
     parseBeamCodeNumber,
     nextBeamCode,
+    parseOpeningCodeNumber,
+    nextOpeningCode,
     createEmptyDocument,
     validateDocument
   };

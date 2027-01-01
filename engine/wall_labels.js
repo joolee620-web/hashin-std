@@ -330,7 +330,8 @@
       if (snap.selectedId && !selWall) {
         const cols = (snap.doc && Array.isArray(snap.doc.columns)) ? snap.doc.columns : [];
         const beams = (snap.doc && Array.isArray(snap.doc.beams)) ? snap.doc.beams : [];
-        const isOther = cols.some((c) => c.id === snap.selectedId) || beams.some((b) => b.id === snap.selectedId);
+        const ops = (snap.doc && Array.isArray(snap.doc.openings)) ? snap.doc.openings : [];
+        const isOther = cols.some((c) => c.id === snap.selectedId) || beams.some((b) => b.id === snap.selectedId) || ops.some((o) => o.id === snap.selectedId);
         if (!isOther) {
           global.HashinState.setSelectedId(null);
           return;
@@ -376,6 +377,7 @@
       if (idx < 0) return false;
       const removedCode = nextDoc.walls[idx].code || '벽';
       nextDoc.walls.splice(idx, 1);
+      if (Array.isArray(nextDoc.openings)) nextDoc.openings = nextDoc.openings.filter((o) => o.wallId !== wallId);
       const ok = global.HashinState.setDocument(nextDoc, { reason: 'doc' });
       if (!ok) return false;
       global.HashinState.setSelectedId(null);

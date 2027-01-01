@@ -486,6 +486,7 @@
     updateWallElevHud();
 
     global.HashinApp = { world, interact, wallDrafter, wallLabels, columnView, columnDrafter, beamView, beamDrafter, beamUI, version: global.HashinSchema.APP_VERSION };
+    if (global.HashinOpeningUI) global.HashinOpeningUI.init({ world, interact, showToast });
     registerServiceWorker();
   }
 

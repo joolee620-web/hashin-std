@@ -37,6 +37,7 @@
     const btnImport = document.getElementById('btnJsonImport');
     const btnExport = document.getElementById('btnJsonExport');
     const btnFit = document.getElementById('btnCameraFit');
+    const btnHardReload = document.getElementById('btnHardReload');
     const btnReset = document.getElementById('btnResetAll');
     const fileInput = document.getElementById('jsonFileInput');
 
@@ -155,6 +156,24 @@
         ctx.world.resetCamera();
         ctx.showToast('카메라를 초기화했습니다.');
         setOpen(false);
+      });
+    }
+
+    if (btnHardReload) {
+      btnHardReload.addEventListener('click', async () => {
+        ctx.showToast('캐시 비우고 새로고침 중...');
+        setOpen(false);
+        try {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.unregister()));
+          }
+          if (global.caches && typeof global.caches.keys === 'function') {
+            const keys = await global.caches.keys();
+            await Promise.all(keys.map((k) => global.caches.delete(k)));
+          }
+        } catch (err) {}
+        global.location.replace(global.location.origin + global.location.pathname + '?r=' + Date.now());
       });
     }
 
