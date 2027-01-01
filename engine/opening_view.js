@@ -72,8 +72,9 @@
       const isDoor = op.kind !== 'window' && op.type !== 'window';
       const w = Math.max(200, Math.min(basis.len, Number(op.widthMm) || (isDoor ? 900 : 1200)));
       const h = Math.max(200, Number(op.heightMm) || (isDoor ? 2100 : 1200));
-      const sill = isDoor ? Math.max(0, Number(op.sillMm) || 0) : Math.max(0, Number(op.sillMm) != null ? Number(op.sillMm) : 900);
-      const thick = Math.max(60, Number(wall.thicknessMm) || 120) + 4;
+      const sill = isDoor ? Math.max(0, Number(op.sillMm) || 0) : Math.max(0, op.sillMm != null ? Number(op.sillMm) : 900);
+      const wallThick = Math.max(60, Number(wall.thicknessMm) || 120);
+      const thick = wallThick + 4;
       const offset = Math.max(w * 0.5, Math.min(basis.len - w * 0.5, Number(op.offsetMm) || basis.len * 0.5));
       const cx = basis.p1.x + basis.ux * offset;
       const cy = basis.p1.y + basis.uy * offset;
@@ -89,7 +90,6 @@
       if (isPlan) {
         const hw = w * 0.5;
         const ht = thick * 0.5;
-        // Subtle hit area plane
         const hitGeo = new THREE.PlaneGeometry(w, thick + (isDoor ? w * 0.6 : 0));
         const hitMat = new THREE.MeshBasicMaterial({
           color: isSelected ? 0x38bdf8 : (isDoor ? 0x0f172a : 0x0ea5e9),
@@ -103,7 +103,6 @@
         hitMesh.renderOrder = 42;
         group.add(hitMesh);
 
-        // Clear opening jamb cutout bar
         const barGeo = new THREE.PlaneGeometry(w, thick);
         const barMat = new THREE.MeshBasicMaterial({
           color: isSelected ? 0x0e7490 : 0x0b0f17,
@@ -127,7 +126,6 @@
         });
 
         if (isDoor) {
-          // Jamb ticks
           const jPts = [
             new THREE.Vector3(-hw, -ht, 2), new THREE.Vector3(-hw, ht, 2),
             new THREE.Vector3(hw, -ht, 2), new THREE.Vector3(hw, ht, 2)
@@ -136,7 +134,6 @@
           jLines.renderOrder = 45;
           group.add(jLines);
 
-          // 90-degree swing arc respecting hingeSide & swingSide
           const hingeX = op.hingeSide === 'right' ? hw : -hw;
           const swingDir = op.swingSide === 'back' ? -1 : 1;
           const openSign = op.hingeSide === 'right' ? -1 : 1;
@@ -170,7 +167,6 @@
           arc.renderOrder = 44;
           group.add(arc);
         } else {
-          // Double-glazing CAD lines for window
           const winPts = [
             new THREE.Vector3(-hw, -ht, 2), new THREE.Vector3(hw, -ht, 2),
             new THREE.Vector3(-hw, ht, 2), new THREE.Vector3(hw, ht, 2),
@@ -187,34 +183,7 @@
         return group;
       }
 
-      // 3D & Elevation view: slim framed panel proud of both wall faces (thickness + 4mm)
-      const boxGeo = new THREE.BoxGeometry(w, thick, h);
-      const bodyMat = isDoor
-        ? new THREE.MeshStandardMaterial({
-            color: 0x1e293b,
-            emissive: 0x0b0f17,
-            emissiveIntensity: 0.45,
-            roughness: 0.75,
-            metalness: 0.15,
-            transparent: Boolean(isGhost),
-            opacity: isGhost ? 0.14 : 0.96,
-            depthWrite: !isGhost
-          })
-        : new THREE.MeshStandardMaterial({
-            color: 0x38bdf8,
-            emissive: 0x0c4a6e,
-            emissiveIntensity: 0.3,
-            roughness: 0.25,
-            metalness: 0.2,
-            transparent: true,
-            opacity: isGhost ? 0.14 : 0.48,
-            depthWrite: !isGhost
-          });
-      const body = new THREE.Mesh(boxGeo, bodyMat);
-      body.userData = { type: 'opening', id: op.id };
-      body.renderOrder = isGhost ? 1 : 6;
-      group.add(body);
-
+      // 3D & Elevation view: depth-separated frame/panel/glass to eliminate Z-fighting
       const edgeColor = isSelected ? 0x38bdf8 : (isDoor ? 0xfbbf24 : 0xbae6fd);
       const edgeMat = new THREE.LineBasicMaterial({
         color: edgeColor,
@@ -223,11 +192,99 @@
         depthTest: !isSelected,
         depthWrite: !isGhost
       });
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat);
-      edges.name = 'openingEdges';
-      edges.renderOrder = isSelected ? 79 : (isGhost ? 2 : 7);
-      group.add(edges);
 
+      if (isDoor) {
+        const doorThick = wallThick + 12;
+        const boxGeo = new THREE.BoxGeometry(w, doorThick, h);
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          emissive: 0x0b0f17,
+          emissiveIntensity: 0.45,
+          roughness: 0.78,
+          metalness: 0.12,
+          transparent: Boolean(isGhost),
+          opacity: isGhost ? 0.14 : 1.0,
+          depthWrite: !isGhost,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2
+        });
+        const body = new THREE.Mesh(boxGeo, bodyMat);
+        body.userData = { type: 'opening', id: op.id };
+        body.renderOrder = isGhost ? 1 : 6;
+        group.add(body);
+
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edgeMat);
+        edges.name = 'openingEdges';
+        edges.scale.set(1.002, 1.01, 1.002);
+        edges.renderOrder = isSelected ? 79 : (isGhost ? 2 : 7);
+        group.add(edges);
+        return group;
+      }
+
+      // Window: 4-bar outer frame (proud +7mm each face) + two face-offset glass panes (proud +9mm)
+      const frameDepth = wallThick + 14;
+      const barT = Math.max(28, Math.min(55, Math.round(Math.min(w, h) * 0.08)));
+      const innerW = Math.max(40, w - barT * 2);
+      const innerH = Math.max(40, h - barT * 2);
+      const frameMat = new THREE.MeshStandardMaterial({
+        color: isSelected ? 0x0ea5e9 : 0x475569,
+        emissive: 0x0f172a,
+        emissiveIntensity: 0.35,
+        roughness: 0.55,
+        metalness: 0.25,
+        transparent: Boolean(isGhost),
+        opacity: isGhost ? 0.14 : 1.0,
+        depthWrite: !isGhost,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      });
+      const bars = [
+        [w, frameDepth, barT, 0, 0, h * 0.5 - barT * 0.5],
+        [w, frameDepth, barT, 0, 0, -h * 0.5 + barT * 0.5],
+        [barT, frameDepth, innerH, -w * 0.5 + barT * 0.5, 0, 0],
+        [barT, frameDepth, innerH, w * 0.5 - barT * 0.5, 0, 0]
+      ];
+      for (let i = 0; i < bars.length; i += 1) {
+        const b = bars[i];
+        const m = new THREE.Mesh(new THREE.BoxGeometry(b[0], b[1], b[2]), frameMat);
+        m.position.set(b[3], b[4], b[5]);
+        m.userData = { type: 'opening', id: op.id };
+        m.renderOrder = isGhost ? 1 : 6;
+        group.add(m);
+      }
+
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.28,
+        roughness: 0.18,
+        metalness: 0.25,
+        transparent: true,
+        opacity: isGhost ? 0.10 : 0.42,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4
+      });
+      const glassGeo = new THREE.PlaneGeometry(innerW, innerH);
+      const glassOffsetY = wallThick * 0.5 + 9;
+      [-1, 1].forEach((sgn) => {
+        const pane = new THREE.Mesh(glassGeo, glassMat);
+        pane.rotation.x = Math.PI * 0.5;
+        pane.position.set(0, sgn * glassOffsetY, 0);
+        pane.userData = { type: 'opening', id: op.id };
+        pane.renderOrder = isGhost ? 2 : 7;
+        group.add(pane);
+      });
+
+      const edgeGeo = new THREE.BoxGeometry(w, frameDepth + 2, h);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(edgeGeo), edgeMat);
+      edges.name = 'openingEdges';
+      edges.renderOrder = isSelected ? 79 : (isGhost ? 2 : 8);
+      group.add(edges);
       return group;
     }
 
@@ -263,8 +320,16 @@
 
         const basis = getWallBasis(wall);
         const w = Number(op.widthMm) || (isDoor ? 900 : 1200);
+        const wallThick = Math.max(60, Number(wall.thicknessMm) || 120);
         const off = Math.max(w * 0.5, Math.min(basis.len - w * 0.5, Number(op.offsetMm) || basis.len * 0.5));
-        const sc = projectPoint(basis.p1.x + basis.ux * off, basis.p1.y + basis.uy * off, (Number(wall.heightMm) || 2400) + 18);
+        const nx = -basis.uy;
+        const ny = basis.ux;
+        // Offset cleanly outside wall edge (for doors: opposite swing side)
+        const side = isDoor ? (op.swingSide === 'back' ? 1 : -1) : -1;
+        const badgeDist = wallThick * 0.5 + 190;
+        const bx = basis.p1.x + basis.ux * off + nx * side * badgeDist;
+        const by = basis.p1.y + basis.uy * off + ny * side * badgeDist;
+        const sc = projectPoint(bx, by, (Number(wall.heightMm) || 2400) + 18);
         const vis = sc.z >= -1 && sc.z <= 1 && sc.x >= -40 && sc.x <= global.innerWidth + 40 && sc.y >= -40 && sc.y <= global.innerHeight + 40;
         el.hidden = !vis;
         if (vis) {
@@ -363,10 +428,17 @@
       getDebugState: () => ({
         renderedCount: openingGroup.children.length,
         visibleBadges: Array.from(badgePool.values()).filter((el) => !el.hidden).map((el) => el.textContent),
+        badgeRects: Array.from(badgePool.entries()).filter(([, el]) => !el.hidden).map(([id, el]) => ({
+          id,
+          code: el.textContent,
+          left: el.style.left,
+          top: el.style.top
+        })),
         items: openingGroup.children.map((g) => ({
           name: g.name,
           hasArc: Boolean(g.getObjectByName('doorSwingArc')),
           hasDouble: Boolean(g.getObjectByName('windowDoubleLines')),
+          childCount: g.children.length,
           opacity: g.children[0] && g.children[0].material ? g.children[0].material.opacity : null
         }))
       }),

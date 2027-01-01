@@ -1,6 +1,8 @@
 (function (global) {
   'use strict';
 
+  const CORNER_SNAP_TOL_MM = 5;
+
   function createOpeningDrafter(world, interact, options) {
     const THREE = global.THREE;
     const opts = options || {};
@@ -62,24 +64,93 @@
       return sillMm;
     }
 
-    function projectOntoWall(wall, pt) {
+    function ptsNear(a, b, tol) {
+      if (!a || !b) return false;
+      return Math.hypot((Number(a.x) || 0) - (Number(b.x) || 0), (Number(a.y) || 0) - (Number(b.y) || 0)) <= tol;
+    }
+
+    function getEndClearances(wall, walls) {
+      const hostThick = Math.max(60, Number(wall.thicknessMm) || 120);
+      let startClear = 0;
+      let endClear = 0;
+      const list = Array.isArray(walls) ? walls : [];
+      for (let i = 0; i < list.length; i += 1) {
+        const ow = list[i];
+        if (!ow || ow.id === wall.id) continue;
+        const otherThick = Math.max(60, Number(ow.thicknessMm) || 120);
+        const halfMax = Math.max(hostThick, otherThick) * 0.5;
+        if (ptsNear(wall.p1, ow.p1, CORNER_SNAP_TOL_MM) || ptsNear(wall.p1, ow.p2, CORNER_SNAP_TOL_MM)) {
+          startClear = Math.max(startClear, halfMax);
+        }
+        if (ptsNear(wall.p2, ow.p1, CORNER_SNAP_TOL_MM) || ptsNear(wall.p2, ow.p2, CORNER_SNAP_TOL_MM)) {
+          endClear = Math.max(endClear, halfMax);
+        }
+      }
+      return { startClear, endClear };
+    }
+
+    function hasOpeningOverlap(wallId, offsetMm, wMm, openings) {
+      const list = Array.isArray(openings) ? openings : [];
+      const a0 = offsetMm - wMm * 0.5;
+      const a1 = offsetMm + wMm * 0.5;
+      for (let i = 0; i < list.length; i += 1) {
+        const o = list[i];
+        if (!o || o.wallId !== wallId) continue;
+        const ow = Math.max(200, Number(o.widthMm) || 900);
+        const oOff = Number(o.offsetMm) || 0;
+        const b0 = oOff - ow * 0.5;
+        const b1 = oOff + ow * 0.5;
+        if (a0 < b1 && a1 > b0) return true;
+      }
+      return false;
+    }
+
+    function projectOntoWall(wall, pt, allWalls, allOpenings) {
+      const doc = global.HashinState.getSnapshot().doc || {};
+      const walls = Array.isArray(allWalls) ? allWalls : (Array.isArray(doc.walls) ? doc.walls : []);
+      const openings = Array.isArray(allOpenings) ? allOpenings : (Array.isArray(doc.openings) ? doc.openings : []);
       const b = global.HashinOpeningView.getWallBasis(wall);
       const rawOff = (pt.x - b.p1.x) * b.ux + (pt.y - b.p1.y) * b.uy;
-      const wEff = Math.min(widthMm, b.len);
-      const offsetMm = Math.max(wEff * 0.5, Math.min(b.len - wEff * 0.5, rawOff));
+      const { startClear, endClear } = getEndClearances(wall, walls);
+      const wEff = Math.round(widthMm);
+      const minOff = startClear + wEff * 0.5;
+      const maxOff = b.len - endClear - wEff * 0.5;
+
+      let cornerBlocked = false;
+      let offsetMm;
+      if (maxOff < minOff) {
+        cornerBlocked = true;
+        offsetMm = Math.round(b.len * 0.5);
+      } else {
+        offsetMm = Math.round(Math.max(minOff, Math.min(maxOff, rawOff)));
+      }
+
+      const overlap = hasOpeningOverlap(wall.id, offsetMm, wEff, openings);
+      const invalid = cornerBlocked || overlap;
+      const invalidReason = cornerBlocked
+        ? '벽이 너무 짧아 개구부를 배치할 수 없습니다'
+        : (overlap ? '기존 개구부와 겹쳐 배치할 수 없습니다' : '');
+
       return {
         wall,
-        offsetMm: Math.round(offsetMm),
-        widthMm: Math.round(wEff),
+        offsetMm,
+        widthMm: wEff,
+        startClear,
+        endClear,
         x: b.p1.x + b.ux * offsetMm,
         y: b.p1.y + b.uy * offsetMm,
-        ang: b.ang
+        ang: b.ang,
+        cornerBlocked,
+        overlap,
+        invalid,
+        invalidReason
       };
     }
 
     function findWallSnap(clientX, clientY) {
       const doc = global.HashinState.getSnapshot().doc || {};
       const walls = Array.isArray(doc.walls) ? doc.walls : [];
+      const openings = Array.isArray(doc.openings) ? doc.openings : [];
       if (!walls.length) return null;
 
       // 1. Direct raycast against wall meshes
@@ -97,7 +168,7 @@
           while (obj) {
             if (obj.userData && obj.userData.type === 'wall' && obj.userData.id) {
               const w = walls.find((x) => x.id === obj.userData.id);
-              if (w && hits[i].point) return projectOntoWall(w, hits[i].point);
+              if (w && hits[i].point) return projectOntoWall(w, hits[i].point, walls, openings);
             }
             obj = obj.parent;
           }
@@ -121,30 +192,33 @@
           bestWall = w;
         }
       }
-      return bestWall ? projectOntoWall(bestWall, floorHit) : null;
+      return bestWall ? projectOntoWall(bestWall, floorHit, walls, openings) : null;
     }
 
     function renderPreview(snapHit) {
       clearPreview();
       if (!snapHit) return;
       previewGroup.visible = true;
-      const thick = (Number(snapHit.wall.thicknessMm) || 120) + 14;
+      const isBad = Boolean(snapHit.invalid);
+      const color = isBad ? 0xef4444 : (kind === 'door' ? 0xfbbf24 : 0x38bdf8);
+      const thick = (Number(snapHit.wall.thicknessMm) || 120) + 18;
       const cz = sillMm + heightMm * 0.5;
       const boxGeo = new THREE.BoxGeometry(snapHit.widthMm, thick, heightMm);
       const mat = new THREE.MeshBasicMaterial({
-        color: kind === 'door' ? 0xfbbf24 : 0x38bdf8,
+        color,
         transparent: true,
-        opacity: 0.34,
+        opacity: isBad ? 0.44 : 0.34,
         depthWrite: false
       });
       const mesh = new THREE.Mesh(boxGeo, mat);
       mesh.position.set(snapHit.x, snapHit.y, cz);
       mesh.rotation.z = snapHit.ang;
       mesh.renderOrder = 72;
+      mesh.userData = { invalid: isBad, color: isBad ? '#ef4444' : (kind === 'door' ? '#fbbf24' : '#38bdf8') };
       previewGroup.add(mesh);
       const edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(boxGeo),
-        new THREE.LineBasicMaterial({ color: kind === 'door' ? 0xfbbf24 : 0x38bdf8, depthTest: false })
+        new THREE.LineBasicMaterial({ color, depthTest: false })
       );
       edges.position.copy(mesh.position);
       edges.rotation.copy(mesh.rotation);
@@ -158,22 +232,45 @@
       const snap = global.HashinState.getSnapshot();
       const nextDoc = JSON.parse(JSON.stringify(snap.doc));
       if (!Array.isArray(nextDoc.openings)) nextDoc.openings = [];
+      const walls = Array.isArray(nextDoc.walls) ? nextDoc.walls : [];
+      const freshWall = walls.find((w) => w.id === snapHit.wall.id) || snapHit.wall;
+      const freshBasis = global.HashinOpeningView.getWallBasis(freshWall);
+      const { startClear, endClear } = getEndClearances(freshWall, walls);
+      const wEff = Math.round(snapHit.widthMm || widthMm);
+      const minOff = startClear + wEff * 0.5;
+      const maxOff = freshBasis.len - endClear - wEff * 0.5;
+
+      if (maxOff < minOff) {
+        const msg = '벽이 너무 짧아 개구부를 배치할 수 없습니다';
+        renderPreview(Object.assign({}, snapHit, { invalid: true, cornerBlocked: true, invalidReason: msg }));
+        showToast(msg);
+        return false;
+      }
+
+      const safeOffset = Math.round(Math.max(minOff, Math.min(maxOff, Number(snapHit.offsetMm) || freshBasis.len * 0.5)));
+      if (hasOpeningOverlap(freshWall.id, safeOffset, wEff, nextDoc.openings)) {
+        const msg = '기존 개구부와 겹쳐 배치할 수 없습니다';
+        renderPreview(Object.assign({}, snapHit, { offsetMm: safeOffset, invalid: true, overlap: true, invalidReason: msg }));
+        showToast(msg);
+        return false;
+      }
+
       const code = global.HashinSchema.nextOpeningCode(nextDoc.openings, kind);
       nextDoc.openings.push({
         id: global.HashinSchema.generateId('opn'),
         code,
         kind,
         type: kind,
-        wallId: snapHit.wall.id,
-        offsetMm: snapHit.offsetMm,
-        widthMm: snapHit.widthMm,
+        wallId: freshWall.id,
+        offsetMm: safeOffset,
+        widthMm: wEff,
         heightMm,
         sillMm,
         swingSide: 'front',
         hingeSide: 'left'
       });
       if (!global.HashinState.setDocument(nextDoc, { reason: 'doc' })) return false;
-      showToast(code + ' 배치 (' + snapHit.widthMm + '×' + heightMm + ')');
+      showToast(code + ' 배치 (' + wEff + '×' + heightMm + ')');
       clearPreview();
       return true;
     }
@@ -209,12 +306,24 @@
       setWidthMm,
       setHeightMm,
       setSillMm,
+      getEndClearances,
+      hasOpeningOverlap,
+      projectOntoWall,
       findWallSnap,
+      renderPreview,
       commitAtSnap,
       handleHover,
       handleTap,
       clearPreview,
       isPreviewVisible: () => Boolean(previewGroup.visible && previewGroup.children.length > 0),
+      getPreviewState: () => {
+        const mesh = previewGroup.children[0];
+        return {
+          visible: Boolean(previewGroup.visible && mesh),
+          invalid: Boolean(mesh && mesh.userData && mesh.userData.invalid),
+          color: mesh && mesh.userData ? mesh.userData.color : null
+        };
+      },
       refresh: () => { if (!isActive()) clearPreview(); },
       dispose: () => {
         global.removeEventListener('keydown', onKeyDown);
