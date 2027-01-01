@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.6.6';
+const CACHE_NAME = 'hashin-std-v0.6.7';
 
 const CORE_ASSETS = [
   './',
@@ -21,6 +21,7 @@ const CORE_ASSETS = [
   './engine/world.js',
   './engine/geometry.js',
   './engine/wall_draft.js',
+  './engine/wall_label_avoid.js',
   './engine/wall_labels.js',
   './engine/column_view.js',
   './engine/column_draft.js',
@@ -47,6 +48,7 @@ const CORE_ASSETS = [
   './engine/mep_draft.js',
   './ui/shell.js',
   './ui/mep_ui.js',
+  './engine/obj_temp_dims.js',
   './engine/wall_temp_dims.js',
   './ui/hide_ui.js',
   './ui/wall_dim_editor.js'

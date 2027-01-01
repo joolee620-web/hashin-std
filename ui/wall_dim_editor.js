@@ -52,122 +52,126 @@
 
     function applyEdit(rawVal) {
       if (!activeSeg) return false;
+      const k = activeSeg.kind;
+      const allowNeg = k === 'mepX' || k === 'mepY';
       const val = Math.round(Number(rawVal));
-      if (!Number.isFinite(val) || val < 0) {
-        showToast('0 이상의 숫자를 입력해');
+      if (!Number.isFinite(val) || (!allowNeg && val < 0)) {
+        showToast(allowNeg ? '유효한 숫자를 입력해' : '0 이상의 숫자를 입력해');
         return false;
       }
       const snap = global.HashinState.getSnapshot();
       const nextDoc = JSON.parse(JSON.stringify(snap.doc));
-      const wall = (nextDoc.walls || []).find((w) => w.id === activeSeg.wallId);
-      const b = wallLenAndBasis(wall);
-      if (!wall || !b) { closeEditor(); return false; }
 
-      const computeInsets = global.HashinWallTempDims.computeWallInsets;
-      const insets = computeInsets
-        ? computeInsets(wall, b, nextDoc.walls)
-        : { leftInset: 0, rightInset: 0, clearStart: 0, clearEnd: Math.round(b.len), overallClear: Math.round(b.len) };
-      const clearStart = insets.clearStart;
-      const clearEnd = insets.clearEnd;
-
-      const ops = (nextDoc.openings || []).filter((o) => o && o.wallId === wall.id)
-        .sort((a, c) => (Number(a.offsetMm) || b.len * 0.5) - (Number(c.offsetMm) || b.len * 0.5));
-      const opWidth = (o) => { const v = Number(o.widthMm); return Number.isFinite(v) && v > 0 ? Math.round(v) : 900; };
-      const opCenter = (o) => {
-        const half = opWidth(o) * 0.5;
-        const raw = Number(o.offsetMm) || (b.len * 0.5);
-        return Math.max(half, Math.min(b.len - half, raw));
-      };
-      const opStart = (o) => opCenter(o) - opWidth(o) * 0.5;
-      const opEnd = (o) => opCenter(o) + opWidth(o) * 0.5;
-
-      const k = activeSeg.kind;
-      if (k === 'left') {
-        const op = ops.find((o) => o.id === activeSeg.openingId);
-        if (!op) { closeEditor(); return false; }
-        const wMm = opWidth(op);
-        const newStart = clearStart + val;
-        const idx = ops.indexOf(op);
-        const maxStart = idx < ops.length - 1
-          ? Math.round(opStart(ops[idx + 1]) - wMm)
-          : Math.round(clearEnd - wMm);
-        if (newStart + wMm > clearEnd) {
-          showToast('벽 내경을 초과해');
-          return false;
+      // Non-wall object edits (column, beam, free MEP)
+      if (k === 'colWidth' || k === 'colDepth' || k === 'colHeight') {
+        const c = (nextDoc.columns || []).find((x) => x.id === activeSeg.colId);
+        if (!c) { closeEditor(); return false; }
+        const clamped = Math.max(50, val);
+        if (k === 'colWidth') c.widthMm = clamped;
+        else if (k === 'colDepth') c.depthMm = clamped;
+        else c.heightMm = clamped;
+      } else if (k === 'beamWidth' || k === 'beamBottom') {
+        const bm = (nextDoc.beams || []).find((x) => x.id === activeSeg.beamId);
+        if (!bm) { closeEditor(); return false; }
+        if (k === 'beamWidth') bm.widthMm = Math.max(50, val);
+        else {
+          const ceil = Math.round(Number(bm.ceilingMm) || 2400);
+          bm.bottomMm = Math.max(0, Math.min(ceil - 50, val));
+          bm.depthMm = Math.max(50, ceil - bm.bottomMm);
         }
-        if (newStart > maxStart) {
-          showToast('인접 개구부와 겹쳐');
-          return false;
-        }
-        op.offsetMm = Math.round(clearStart + val + wMm * 0.5);
-      } else if (k === 'right') {
-        const op = ops.find((o) => o.id === activeSeg.openingId);
-        if (!op) { closeEditor(); return false; }
-        const wMm = opWidth(op);
-        const newStart = Math.round(clearEnd - val - wMm);
-        if (newStart < clearStart) {
-          showToast('벽 내경을 초과해');
-          return false;
-        }
-        const idx = ops.indexOf(op);
-        if (idx > 0) {
-          const prevEnd = Math.round(opEnd(ops[idx - 1]));
-          if (newStart < prevEnd) {
-            showToast('인접 개구부와 겹쳐');
-            return false;
-          }
-        }
-        op.offsetMm = Math.round(clearEnd - val - wMm * 0.5);
-      } else if (k === 'gap') {
-        const prev = ops.find((o) => o.id === activeSeg.prevOpeningId);
-        const nxt = ops.find((o) => o.id === activeSeg.openingId);
-        if (!prev || !nxt) { closeEditor(); return false; }
-        const prevEnd = Math.round(opEnd(prev));
-        const nxtW = opWidth(nxt);
-        const newStart = prevEnd + val;
-        if (newStart + nxtW > clearEnd) {
-          showToast('벽 내경을 초과해');
-          return false;
-        }
-        nxt.offsetMm = Math.round(prevEnd + val + nxtW * 0.5);
-      } else if (k === 'width') {
-        const op = ops.find((o) => o.id === activeSeg.openingId);
-        if (!op) { closeEditor(); return false; }
-        if (val < 100) {
-          showToast('최소 폭은 100mm야');
-          return false;
-        }
-        const center = opCenter(op);
-        const newStart = Math.round(center - val * 0.5);
-        const newEnd = Math.round(center + val * 0.5);
-        const idx = ops.indexOf(op);
-        const minStart = idx > 0 ? Math.round(opEnd(ops[idx - 1])) : clearStart;
-        const maxEnd = idx < ops.length - 1 ? Math.round(opStart(ops[idx + 1])) : clearEnd;
-        if (newStart < clearStart || newEnd > clearEnd) {
-          showToast('벽 내경을 초과해');
-          return false;
-        }
-        if (newStart < minStart || newEnd > maxEnd) {
-          showToast('인접 개구부와 겹쳐');
-          return false;
-        }
-        op.widthMm = val;
-      } else if (k === 'mepOffset') {
+      } else if (k === 'mepX' || k === 'mepY') {
         const m = (nextDoc.mep || []).find((x) => x.id === activeSeg.mepId);
         if (!m) { closeEditor(); return false; }
-        const clamped = Math.max(0, Math.min(Math.round(b.len), val));
-        m.wallOffsetMm = clamped;
-        const side = ((Number(m.x) - b.x1) * b.nx + (Number(m.y) - b.y1) * b.ny) >= 0 ? 1 : -1;
-        const outOff = b.thickness * 0.5 + (Number(m.depthMm) || 40) * 0.5;
-        m.x = Math.round(b.x1 + b.ux * clamped + b.nx * side * outOff);
-        m.y = Math.round(b.y1 + b.uy * clamped + b.ny * side * outOff);
-      } else if (k === 'mepZ') {
-        const m = (nextDoc.mep || []).find((x) => x.id === activeSeg.mepId);
-        if (!m) { closeEditor(); return false; }
-        m.elevZ = Math.max(0, Math.min(Math.round(b.height), val));
+        if (k === 'mepX') m.x = val;
+        else m.y = val;
       } else {
-        closeEditor();
-        return false;
+        const wall = (nextDoc.walls || []).find((w) => w.id === activeSeg.wallId);
+        const b = wallLenAndBasis(wall);
+        if (!wall || !b) { closeEditor(); return false; }
+
+        const computeInsets = global.HashinWallTempDims.computeWallInsets;
+        const insets = computeInsets
+          ? computeInsets(wall, b, nextDoc.walls)
+          : { leftInset: 0, rightInset: 0, clearStart: 0, clearEnd: Math.round(b.len), overallClear: Math.round(b.len) };
+        const clearStart = insets.clearStart;
+        const clearEnd = insets.clearEnd;
+
+        const ops = (nextDoc.openings || []).filter((o) => o && o.wallId === wall.id)
+          .sort((a, c) => (Number(a.offsetMm) || b.len * 0.5) - (Number(c.offsetMm) || b.len * 0.5));
+        const opWidth = (o) => { const v = Number(o.widthMm); return Number.isFinite(v) && v > 0 ? Math.round(v) : 900; };
+        const opCenter = (o) => {
+          const half = opWidth(o) * 0.5;
+          const raw = Number(o.offsetMm) || (b.len * 0.5);
+          return Math.max(half, Math.min(b.len - half, raw));
+        };
+        const opStart = (o) => opCenter(o) - opWidth(o) * 0.5;
+        const opEnd = (o) => opCenter(o) + opWidth(o) * 0.5;
+
+        if (k === 'left') {
+          const op = ops.find((o) => o.id === activeSeg.openingId);
+          if (!op) { closeEditor(); return false; }
+          const wMm = opWidth(op);
+          const newStart = clearStart + val;
+          const idx = ops.indexOf(op);
+          const maxStart = idx < ops.length - 1 ? Math.round(opStart(ops[idx + 1]) - wMm) : Math.round(clearEnd - wMm);
+          if (newStart + wMm > clearEnd) { showToast('벽 내경을 초과해'); return false; }
+          if (newStart > maxStart) { showToast('인접 개구부와 겹쳐'); return false; }
+          op.offsetMm = Math.round(clearStart + val + wMm * 0.5);
+        } else if (k === 'right') {
+          const op = ops.find((o) => o.id === activeSeg.openingId);
+          if (!op) { closeEditor(); return false; }
+          const wMm = opWidth(op);
+          const newStart = Math.round(clearEnd - val - wMm);
+          if (newStart < clearStart) { showToast('벽 내경을 초과해'); return false; }
+          const idx = ops.indexOf(op);
+          if (idx > 0 && newStart < Math.round(opEnd(ops[idx - 1]))) { showToast('인접 개구부와 겹쳐'); return false; }
+          op.offsetMm = Math.round(clearEnd - val - wMm * 0.5);
+        } else if (k === 'gap') {
+          const prev = ops.find((o) => o.id === activeSeg.prevOpeningId);
+          const nxt = ops.find((o) => o.id === activeSeg.openingId);
+          if (!prev || !nxt) { closeEditor(); return false; }
+          const prevEnd = Math.round(opEnd(prev));
+          const nxtW = opWidth(nxt);
+          if (prevEnd + val + nxtW > clearEnd) { showToast('벽 내경을 초과해'); return false; }
+          nxt.offsetMm = Math.round(prevEnd + val + nxtW * 0.5);
+        } else if (k === 'width') {
+          const op = ops.find((o) => o.id === activeSeg.openingId);
+          if (!op) { closeEditor(); return false; }
+          if (val < 100) { showToast('최소 폭은 100mm야'); return false; }
+          const center = opCenter(op);
+          const newStart = Math.round(center - val * 0.5);
+          const newEnd = Math.round(center + val * 0.5);
+          const idx = ops.indexOf(op);
+          const minStart = idx > 0 ? Math.round(opEnd(ops[idx - 1])) : clearStart;
+          const maxEnd = idx < ops.length - 1 ? Math.round(opStart(ops[idx + 1])) : clearEnd;
+          if (newStart < clearStart || newEnd > clearEnd) { showToast('벽 내경을 초과해'); return false; }
+          if (newStart < minStart || newEnd > maxEnd) { showToast('인접 개구부와 겹쳐'); return false; }
+          op.widthMm = val;
+        } else if (k === 'openingSill') {
+          const op = ops.find((o) => o.id === activeSeg.openingId);
+          if (!op) { closeEditor(); return false; }
+          const maxSill = Math.max(0, Math.round(b.height - (Number(op.heightMm) || 1200)));
+          op.sillMm = Math.max(0, Math.min(maxSill, val));
+        } else if (k === 'mepOffset' || k === 'mepLeft' || k === 'mepRight') {
+          const m = (nextDoc.mep || []).find((x) => x.id === activeSeg.mepId);
+          if (!m) { closeEditor(); return false; }
+          let targetOff = val;
+          if (k === 'mepLeft') targetOff = clearStart + val;
+          else if (k === 'mepRight') targetOff = clearEnd - val;
+          const clamped = Math.max(clearStart, Math.min(clearEnd, Math.round(targetOff)));
+          m.wallOffsetMm = clamped;
+          const side = ((Number(m.x) - b.x1) * b.nx + (Number(m.y) - b.y1) * b.ny) >= 0 ? 1 : -1;
+          const outOff = b.thickness * 0.5 + (Number(m.depthMm) || 40) * 0.5;
+          m.x = Math.round(b.x1 + b.ux * clamped + b.nx * side * outOff);
+          m.y = Math.round(b.y1 + b.uy * clamped + b.ny * side * outOff);
+        } else if (k === 'mepZ') {
+          const m = (nextDoc.mep || []).find((x) => x.id === activeSeg.mepId);
+          if (!m) { closeEditor(); return false; }
+          m.elevZ = Math.max(0, Math.min(Math.round(b.height), val));
+        } else {
+          closeEditor();
+          return false;
+        }
       }
 
       const ok = global.HashinState.setDocument(nextDoc, { reason: 'doc' });

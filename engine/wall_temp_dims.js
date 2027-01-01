@@ -288,40 +288,24 @@
         const m = meps[i];
         const off = Math.max(0, Math.min(b.len, Math.round(Number(m.wallOffsetMm) || 0)));
         const ez = Math.max(0, Math.round(Number(m.elevZ) || 0));
-        const zMep = isPlan ? b.height + 10 : Math.min(b.height, ez + (Number(m.heightMm) || 120) * 0.5);
+        const mh = Math.max(40, Number(m.heightMm) || 120);
+        const zMep = isPlan ? b.height + 10 : Math.min(b.height - 60, ez + mh + 150);
+        const zSide = (b.len - off >= off) ? Math.min(b.len - 40, off + 220) : Math.max(40, off - 220);
         const outMep = isPlan ? (b.thickness * 0.5 + 360 + i * 240) : faceOff;
         segs.push(Object.assign({
-          key: 'mepoff_' + m.id,
-          kind: 'mepOffset',
-          editable: true,
-          wallId: wall.id,
-          wallCode: wCode,
-          mepId: m.id,
-          mepCode: m.code || 'M?',
-          title: (m.code || 'M?') + ' · 벽 끝 거리',
-          label: '+' + fmtMm(off),
-          value: off,
-          p1: worldAt(b, 0, zMep, outMep),
-          p2: worldAt(b, off, zMep, outMep),
-          e1: worldAt(b, 0, zMep, isPlan ? 0 : faceOff),
-          e2: worldAt(b, off, zMep, isPlan ? 0 : faceOff)
+          key: 'mepoff_' + m.id, kind: 'mepOffset', editable: true,
+          wallId: wall.id, wallCode: wCode, mepId: m.id, mepCode: m.code || 'M?',
+          title: (m.code || 'M?') + ' · 벽 끝 거리', label: '+' + fmtMm(off), value: off,
+          p1: worldAt(b, 0, zMep, outMep), p2: worldAt(b, off, zMep, outMep),
+          e1: worldAt(b, 0, zMep, isPlan ? 0 : faceOff), e2: worldAt(b, off, ez + mh * 0.5, isPlan ? 0 : faceOff)
         }, meta));
         if (!isPlan) {
           segs.push(Object.assign({
-            key: 'mepz_' + m.id,
-            kind: 'mepZ',
-            editable: true,
-            wallId: wall.id,
-            wallCode: wCode,
-            mepId: m.id,
-            mepCode: m.code || 'M?',
-            title: (m.code || 'M?') + ' · 높이 Z',
-            label: 'Z ' + fmtMm(ez),
-            value: ez,
-            p1: worldAt(b, off, 0, outMep),
-            p2: worldAt(b, off, ez, outMep),
-            e1: null,
-            e2: null
+            key: 'mepz_' + m.id, kind: 'mepZ', editable: true,
+            wallId: wall.id, wallCode: wCode, mepId: m.id, mepCode: m.code || 'M?',
+            title: (m.code || 'M?') + ' · 높이 Z', label: 'Z ' + fmtMm(ez), value: ez,
+            p1: worldAt(b, zSide, 0, outMep), p2: worldAt(b, zSide, Math.max(ez, 40), outMep),
+            e1: worldAt(b, off, ez, outMep), e2: worldAt(b, zSide, ez, outMep)
           }, meta));
         }
       }
@@ -349,17 +333,17 @@
       const doc = snap.doc || {};
       const walls = Array.isArray(doc.walls) ? doc.walls : [];
       const wall = walls.find((w) => w.id === selId);
-      if (!wall) {
-        clear();
-        return;
+      let segs = [];
+      if (wall) {
+        const b = wallBasis(wall);
+        if (!b) { clear(); return; }
+        segs = buildSegments(wall, b, doc, snap.viewMode);
+      } else if (global.HashinObjTempDims && global.HashinObjTempDims.buildSegments) {
+        segs = global.HashinObjTempDims.buildSegments(selId, doc, snap.viewMode, {
+          computeWallInsets, cameraFaceSign, buildWallChain: buildSegments
+        });
       }
-      const b = wallBasis(wall);
-      if (!b) {
-        clear();
-        return;
-      }
-
-      const segs = buildSegments(wall, b, doc, snap.viewMode);
+      if (!segs || segs.length === 0) { clear(); return; }
       lastSegments = segs;
       svgEl.innerHTML = '';
       const activeKeys = new Set();
@@ -373,7 +357,7 @@
         const valid = a.z >= -1 && a.z <= 1 && c.z >= -1 && c.z <= 1;
         if (!valid) continue;
 
-        const isMep = s.kind === 'mepOffset' || s.kind === 'mepZ';
+        const isMep = s.kind === 'mepOffset' || s.kind === 'mepZ' || s.kind === 'mepLeft' || s.kind === 'mepRight' || s.kind === 'mepX' || s.kind === 'mepY';
         const lineCls = s.kind === 'total' ? 'temp-dim-line total' : (isMep ? 'temp-dim-line mep' : 'temp-dim-line');
         svgEl.appendChild(makeSvgLine(a.x, a.y, c.x, c.y, lineCls));
 
