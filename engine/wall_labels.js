@@ -336,7 +336,8 @@
         const beams = (snap.doc && Array.isArray(snap.doc.beams)) ? snap.doc.beams : [];
         const ops = (snap.doc && Array.isArray(snap.doc.openings)) ? snap.doc.openings : [];
         const dims = (snap.doc && Array.isArray(snap.doc.dimensions)) ? snap.doc.dimensions : [];
-        const isOther = cols.some((c) => c.id === snap.selectedId) || beams.some((b) => b.id === snap.selectedId) || ops.some((o) => o.id === snap.selectedId) || dims.some((d) => d.id === snap.selectedId);
+        const meps = (snap.doc && Array.isArray(snap.doc.mep)) ? snap.doc.mep : [];
+        const isOther = cols.some((c) => c.id === snap.selectedId) || beams.some((b) => b.id === snap.selectedId) || ops.some((o) => o.id === snap.selectedId) || dims.some((d) => d.id === snap.selectedId) || meps.some((m) => m.id === snap.selectedId);
         if (!isOther) {
           global.HashinState.setSelectedId(null);
           return;

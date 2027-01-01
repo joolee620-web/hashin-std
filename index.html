@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./css/draft_bars.css">
   <link rel="stylesheet" href="./css/openings.css">
   <link rel="stylesheet" href="./css/dims.css">
+  <link rel="stylesheet" href="./css/mep.css">
 </head>
 <body>
   <div id="app" class="app-root" data-app-mode="measure">
@@ -20,7 +21,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.5.4</span>
+          <span class="brand-ver">v0.6.0</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -104,6 +105,7 @@
     <div id="columnLabelLayer" class="column-label-layer" aria-hidden="true"></div>
     <div id="beamLabelLayer" class="beam-label-layer" aria-hidden="true"></div>
     <div id="openingLabelLayer" class="opening-label-layer" aria-hidden="true"></div>
+    <div id="mepLabelLayer" class="mep-label-layer" aria-hidden="true"></div>
     <div id="wallElevHud" class="wall-elev-hud" hidden aria-label="선택 벽 입면 제어">
       <span id="wallElevCode" class="wall-elev-code">W1</span>
       <span class="wall-elev-sep" aria-hidden="true">·</span>
@@ -289,6 +291,43 @@
       <button type="button" id="dimUndoBtn" class="wall-bar-btn">되돌리기</button>
       <button type="button" id="dimCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="치수 도구 종료" title="치수 도구 종료">×</button>
     </div>
+    <div id="mepSelectHud" class="mep-select-hud" hidden aria-label="선택 설비 제어">
+      <span id="mepSelCode" class="wall-elev-code">E1</span>
+      <span class="wall-elev-sep" aria-hidden="true">·</span>
+      <span id="mepSelMeta" class="col-sel-dim">콘센트</span>
+      <div id="mepStatusGroup" class="mep-status-group" role="group" aria-label="설비 상태">
+        <button type="button" class="mep-status-btn active" data-status="keep" aria-pressed="true">유지</button>
+        <button type="button" class="mep-status-btn" data-status="demo" aria-pressed="false">철거</button>
+        <button type="button" class="mep-status-btn" data-status="new" aria-pressed="false">신설</button>
+      </div>
+      <div class="op-hud-chip-wrap">
+        <button type="button" id="mepSelZBtn" class="hud-chip-btn" aria-expanded="false" aria-controls="mepSelZPop">Z 300</button>
+        <div id="mepSelZPop" class="mep-size-popover" hidden>
+          <label class="wall-thick-manual" for="mepSelZInput">높이 Z(mm)<input type="text" id="mepSelZInput" class="cad-inline-input col-size-input" value="300"></label>
+        </div>
+      </div>
+      <div class="op-hud-chip-wrap">
+        <button type="button" id="mepSelSizeBtn" class="hud-chip-btn" aria-expanded="false" aria-controls="mepSelSizePop">120×40×120</button>
+        <div id="mepSelSizePop" class="mep-size-popover" hidden>
+          <label class="wall-thick-manual" for="mepSelWInput">폭 W<input type="text" id="mepSelWInput" class="cad-inline-input col-size-input" value="120"></label>
+          <label class="wall-thick-manual" for="mepSelDInput">깊이 D<input type="text" id="mepSelDInput" class="cad-inline-input col-size-input" value="40"></label>
+          <label class="wall-thick-manual" for="mepSelHInput">높이 H<input type="text" id="mepSelHInput" class="cad-inline-input col-size-input" value="120"></label>
+        </div>
+      </div>
+      <button type="button" id="mepMemoBtn" class="hud-chip-btn">메모</button>
+      <button type="button" id="mepDeleteBtn" class="elev-action-btn danger" aria-label="선택 설비 삭제">삭제</button>
+      <div id="mepMemoText" class="mep-memo-text" hidden></div>
+    </div>
+    <div id="mepDraftBar" class="mep-draft-bar" hidden aria-label="설비 배치 제어">
+      <div class="mep-bar-top">
+        <div id="mepCatTabs" class="mep-cat-tabs" role="tablist" aria-label="설비 분류"></div>
+        <div class="mep-bar-actions">
+          <button type="button" id="mepUndoBtn" class="wall-bar-btn">되돌리기</button>
+          <button type="button" id="mepCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="설비 도구 종료" title="설비 도구 종료">×</button>
+        </div>
+      </div>
+      <div id="mepItemChips" class="mep-item-chips" role="group" aria-label="설비 마커 선택"></div>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <footer class="bottom-bar" aria-label="상태 표시줄">
@@ -337,8 +376,10 @@
   <script src="./ui/opening_hud.js"></script>
   <script src="./ui/opening_ui.js"></script>
   <script src="./ui/dim_ui.js"></script>
+  <script src="./engine/mep_catalog.js"></script>
+  <script src="./engine/mep_view.js"></script>
+  <script src="./engine/mep_draft.js"></script>
   <script src="./ui/shell.js"></script>
-  <!-- Removable test script -->
-  <script src="./dev/quick_size_test.js?v=0.4.0"></script>
+  <script src="./ui/mep_ui.js"></script>
 </body>
 </html>

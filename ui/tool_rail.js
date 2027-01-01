@@ -6,7 +6,7 @@
     wall: '<rect x="3" y="7" width="18" height="10" rx="1"/><path d="M3 12h18M9 7v5M15 12v5"/>',
     column: '<rect x="6" y="4" width="12" height="16" rx="1"/><path d="M6 8h12M6 16h12"/>',
     opening: '<rect x="5" y="4" width="14" height="16" rx="1"/><path d="M12 4v16M9 12h.01"/>',
-    object: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    mep: '<circle cx="12" cy="12" r="7"/><circle cx="9.5" cy="12" r="1.2"/><circle cx="14.5" cy="12" r="1.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     dim: '<path d="M4 12h16M4 8v8M20 8v8M7 9.5L4 12l3 2.5M17 9.5L20 12l-3 2.5"/>',
     orbit: '<circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="7" ry="2.8"/><path d="M12 5v14"/>',
     snapshot: '<path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 011.5 1.5v8A1.5 1.5 0 0120 19H4a1.5 1.5 0 01-1.5-1.5v-8A1.5 1.5 0 014 8z"/><circle cx="12" cy="13.5" r="3.2"/>',
@@ -22,7 +22,7 @@
       { id: 'wall', label: '벽', icon: 'wall' },
       { id: 'column', label: '기둥', icon: 'column' },
       { id: 'opening', label: '개구부', icon: 'opening' },
-      { id: 'object', label: '객체', icon: 'object' },
+      { id: 'mep', label: '설비', icon: 'mep' },
       { id: 'dim', label: '치수', icon: 'dim' }
     ],
     meeting: [

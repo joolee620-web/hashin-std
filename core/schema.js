@@ -2,17 +2,19 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.5.4';
+  const APP_VERSION = 'v0.6.0';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window', 'open'];
   const REF_FACES = ['inner', 'center'];
   const PROJECT_MODES = ['full', 'partial'];
   const DIM_SOURCES = ['bosch', 'manual'];
   const MARKUP_STATUSES = ['open', 'done'];
+  const MEP_CATEGORIES = ['plumbing', 'electrical', 'hvac'];
+  const MEP_MOUNTS = ['floor', 'wall', 'ceiling'];
+  const MEP_STATUSES = ['keep', 'demo', 'new'];
+  const MEP_PREFIXES = ['P', 'E', 'A'];
 
-  function nowIso() {
-    return new Date().toISOString();
-  }
+  function nowIso() { return new Date().toISOString(); }
 
   function generateId(prefix) {
     const p = typeof prefix === 'string' && prefix.trim() ? prefix.trim() : 'id';
@@ -23,32 +25,76 @@
     return p + '_' + Date.now().toString(36).slice(-4) + rnd.slice(0, 4);
   }
 
-  function toNum(value, fallback) {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : fallback;
-  }
+  function toNum(v, fb) { const n = Number(v); return Number.isFinite(n) ? n : fb; }
+  function toPosNum(v, fb) { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : fb; }
+  function toStr(v, fb) { return typeof v === 'string' ? v : (fb || ''); }
 
-  function toPosNum(value, fallback) {
-    const n = Number(value);
-    return Number.isFinite(n) && n > 0 ? n : fallback;
-  }
-
-  function toStr(value, fallback) {
-    return typeof value === 'string' ? value : (fallback || '');
-  }
-
-  function parseWallCodeNumber(c) { const m = typeof c === 'string' ? /^W(\d+)$/i.exec(c.trim()) : null; return m ? Number(m[1]) : 0; }
-  function parseColumnCodeNumber(c) { const m = typeof c === 'string' ? /^C(\d+)$/i.exec(c.trim()) : null; return m ? Number(m[1]) : 0; }
-  function parseBeamCodeNumber(c) { const m = typeof c === 'string' ? /^B(\d+)$/i.exec(c.trim()) : null; return m ? Number(m[1]) : 0; }
-
-  function parseDimensionCodeNumber(code) {
-    const m = typeof code === 'string' ? /^DM(\d+)$/i.exec(code.trim()) : null;
+  function parseCodeNum(c, pfx) {
+    if (typeof c !== 'string') return 0;
+    const m = new RegExp('^' + pfx + '(\\d+)$', 'i').exec(c.trim());
     return m ? Number(m[1]) : 0;
   }
-  function nextDimensionCode(dims) {
+  function parseWallCodeNumber(c) { return parseCodeNum(c, 'W'); }
+  function parseColumnCodeNumber(c) { return parseCodeNum(c, 'C'); }
+  function parseBeamCodeNumber(c) { return parseCodeNum(c, 'B'); }
+  function parseDimensionCodeNumber(c) { return parseCodeNum(c, 'DM'); }
+  function parseMepCodeNumber(c, prefix) {
+    const p = MEP_PREFIXES.indexOf(String(prefix || '').toUpperCase()) >= 0 ? String(prefix).toUpperCase() : 'A';
+    return parseCodeNum(c, p);
+  }
+
+  function nextCodeByPrefix(list, prefix, parseFn) {
     let maxN = 0;
-    (Array.isArray(dims) ? dims : []).forEach((d) => { const n = parseDimensionCodeNumber(d && d.code); if (n > maxN) maxN = n; });
-    return 'DM' + (maxN + 1);
+    (Array.isArray(list) ? list : []).forEach((it) => {
+      const n = parseFn(it && it.code, prefix);
+      if (n > maxN) maxN = n;
+    });
+    return prefix + (maxN + 1);
+  }
+  function nextWallCode(walls) { return nextCodeByPrefix(walls, 'W', parseWallCodeNumber); }
+  function nextColumnCode(cols) { return nextCodeByPrefix(cols, 'C', parseColumnCodeNumber); }
+  function nextBeamCode(beams) { return nextCodeByPrefix(beams, 'B', parseBeamCodeNumber); }
+  function nextDimensionCode(dims) { return nextCodeByPrefix(dims, 'DM', parseDimensionCodeNumber); }
+
+  function normMepPrefix(prefix, category) {
+    const p = String(prefix || '').trim().toUpperCase();
+    if (MEP_PREFIXES.indexOf(p) >= 0) return p;
+    if (category === 'plumbing') return 'P';
+    if (category === 'electrical') return 'E';
+    return 'A';
+  }
+
+  function nextMepCode(mep, prefix) {
+    const p = normMepPrefix(prefix, '');
+    let maxN = 0;
+    (Array.isArray(mep) ? mep : []).forEach((m) => {
+      if (!m) return;
+      const n = parseCodeNum(m.code, p);
+      if (n > maxN) maxN = n;
+    });
+    return p + (maxN + 1);
+  }
+
+  function assignSequentialCodes(items, prefix, parseFn) {
+    const used = new Set();
+    let maxN = 0;
+    for (let i = 0; i < items.length; i += 1) {
+      const n = parseFn(items[i].code, prefix);
+      if (n > 0 && !used.has(prefix + n)) {
+        items[i].code = prefix + n;
+        used.add(items[i].code);
+        if (n > maxN) maxN = n;
+      } else {
+        items[i].code = '';
+      }
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      if (!items[i].code) {
+        maxN += 1;
+        items[i].code = prefix + maxN;
+        used.add(items[i].code);
+      }
+    }
   }
 
   function normOpeningKind(v) {
@@ -58,11 +104,8 @@
   }
 
   function parseOpeningCodeNumber(code, kind) {
-    if (typeof code !== 'string') return 0;
     const k = normOpeningKind(kind);
-    const re = k === 'window' ? /^WN(\d+)$/i : (k === 'open' ? /^OP(\d+)$/i : /^D(\d+)$/i);
-    const m = re.exec(code.trim());
-    return m ? Number(m[1]) : 0;
+    return parseCodeNum(code, k === 'window' ? 'WN' : (k === 'open' ? 'OP' : 'D'));
   }
 
   function nextOpeningCode(openings, kind) {
@@ -78,39 +121,6 @@
       }
     }
     return (k === 'window' ? 'WN' : (k === 'open' ? 'OP' : 'D')) + (maxNum + 1);
-  }
-
-  function nextBeamCode(beams) {
-    let maxNum = 0;
-    if (Array.isArray(beams)) {
-      for (let i = 0; i < beams.length; i += 1) {
-        const n = parseBeamCodeNumber(beams[i] && beams[i].code);
-        if (n > maxNum) maxNum = n;
-      }
-    }
-    return 'B' + (maxNum + 1);
-  }
-
-  function nextColumnCode(columns) {
-    let maxNum = 0;
-    if (Array.isArray(columns)) {
-      for (let i = 0; i < columns.length; i += 1) {
-        const n = parseColumnCodeNumber(columns[i] && columns[i].code);
-        if (n > maxNum) maxNum = n;
-      }
-    }
-    return 'C' + (maxNum + 1);
-  }
-
-  function nextWallCode(walls) {
-    let maxNum = 0;
-    if (Array.isArray(walls)) {
-      for (let i = 0; i < walls.length; i += 1) {
-        const n = parseWallCodeNumber(walls[i] && walls[i].code);
-        if (n > maxNum) maxNum = n;
-      }
-    }
-    return 'W' + (maxNum + 1);
   }
 
   function dedupeStrings(arr) {
@@ -134,9 +144,7 @@
     for (let i = 0; i < items.length; i += 1) {
       const item = items[i];
       if (!item || typeof item !== 'object') continue;
-      const id = (typeof item.id === 'string' && item.id.trim())
-        ? item.id.trim()
-        : generateId(prefix);
+      const id = (typeof item.id === 'string' && item.id.trim()) ? item.id.trim() : generateId(prefix);
       if (seen.has(id)) continue;
       seen.add(id);
       out.push(Object.assign({}, item, { id: id }));
@@ -164,6 +172,7 @@
       columns: [],
       beams: [],
       openings: [],
+      mep: [],
       objects: [],
       dimensions: [],
       markups: []
@@ -201,22 +210,17 @@
 
   function normalizeColumn(c) {
     const pos = c.pos && typeof c.pos === 'object' ? c.pos : {};
-    const x = Number.isFinite(Number(c.x)) ? Number(c.x) : toNum(pos.x, 0);
-    const y = Number.isFinite(Number(c.y)) ? Number(c.y) : toNum(pos.y, 0);
-    const widthMm = toPosNum(c.widthMm != null ? c.widthMm : c.w, 400);
-    const depthMm = toPosNum(c.depthMm != null ? c.depthMm : c.d, 400);
-    const rotDeg = Number.isFinite(Number(c.rotationDeg)) ? Number(c.rotationDeg) : toNum(c.rotZ, 0);
     const rawCode = toStr(c.code, '').trim();
     const snapType = (c.snapType === 'corner' || c.snapType === 'wall' || c.snapType === 'free') ? c.snapType : 'free';
     return {
       id: c.id,
       code: /^C\d+$/i.test(rawCode) ? ('C' + Number(rawCode.slice(1))) : '',
-      x: x,
-      y: y,
-      widthMm: widthMm,
-      depthMm: depthMm,
+      x: Number.isFinite(Number(c.x)) ? Number(c.x) : toNum(pos.x, 0),
+      y: Number.isFinite(Number(c.y)) ? Number(c.y) : toNum(pos.y, 0),
+      widthMm: toPosNum(c.widthMm != null ? c.widthMm : c.w, 400),
+      depthMm: toPosNum(c.depthMm != null ? c.depthMm : c.d, 400),
       heightMm: toPosNum(c.heightMm, 2400),
-      rotationDeg: rotDeg,
+      rotationDeg: Number.isFinite(Number(c.rotationDeg)) ? Number(c.rotationDeg) : toNum(c.rotZ, 0),
       snapType: snapType,
       zoneIds: dedupeStrings(c.zoneIds),
       dirtySync: Boolean(c.dirtySync)
@@ -273,6 +277,37 @@
     };
   }
 
+  function normalizeMep(m) {
+    const category = MEP_CATEGORIES.indexOf(m.category) >= 0 ? m.category : 'hvac';
+    const rawCode = toStr(m.code, '').trim().toUpperCase();
+    const codeMatch = /^([PEA])(\d+)$/.exec(rawCode);
+    const prefix = codeMatch ? codeMatch[1] : normMepPrefix(m.prefix, category);
+    const mount = MEP_MOUNTS.indexOf(m.mount) >= 0 ? m.mount : 'floor';
+    const status = MEP_STATUSES.indexOf(m.status) >= 0 ? m.status : 'keep';
+    const defaultTag = category === 'plumbing' ? 'MEP_배관' : (category === 'electrical' ? 'MEP_전기' : (m.type === 'free_box' ? 'EX_기존' : 'MEP_공조'));
+    const out = {
+      id: m.id,
+      code: codeMatch ? (prefix + Number(codeMatch[2])) : '',
+      category: category,
+      type: toStr(m.type, 'free_box'),
+      tag: toStr(m.tag, defaultTag),
+      mount: mount,
+      hostWallId: toStr(m.hostWallId, '').trim(),
+      wallOffsetMm: Math.round(toNum(m.wallOffsetMm, 0)),
+      x: Math.round(toNum(m.x, 0)),
+      y: Math.round(toNum(m.y, 0)),
+      elevZ: Math.max(0, Math.round(toNum(m.elevZ, 0))),
+      widthMm: toPosNum(m.widthMm, 200),
+      depthMm: toPosNum(m.depthMm, 120),
+      heightMm: toPosNum(m.heightMm, 200),
+      rotDeg: toNum(m.rotDeg, 0),
+      status: status,
+      memo: toStr(m.memo, '').trim().slice(0, 120)
+    };
+    if (!out.hostWallId) delete out.hostWallId;
+    return out;
+  }
+
   function normalizeObject(obj) {
     const pos = obj.pos && typeof obj.pos === 'object' ? obj.pos : {};
     const size = obj.size && typeof obj.size === 'object' ? obj.size : {};
@@ -289,9 +324,7 @@
       zoneIds: dedupeStrings(obj.zoneIds),
       dirtySync: Boolean(obj.dirtySync)
     };
-    if (typeof obj.wallId === 'string' && obj.wallId.trim()) {
-      out.wallId = obj.wallId.trim();
-    }
+    if (typeof obj.wallId === 'string' && obj.wallId.trim()) out.wallId = obj.wallId.trim();
     return out;
   }
 
@@ -312,9 +345,7 @@
       out.start = { x: toNum(dim.start.x, 0), y: toNum(dim.start.y, 0), z: toNum(dim.start.z, 0) };
       out.end = { x: toNum(dim.end.x, 0), y: toNum(dim.end.y, 0), z: toNum(dim.end.z, 0) };
     }
-    if (typeof dim.offsetMm === 'number' && Number.isFinite(dim.offsetMm)) {
-      out.offsetMm = Math.round(dim.offsetMm);
-    }
+    if (typeof dim.offsetMm === 'number' && Number.isFinite(dim.offsetMm)) out.offsetMm = Math.round(dim.offsetMm);
     return out;
   }
 
@@ -350,17 +381,39 @@
     };
   }
 
+  function assignMepCodes(items) {
+    const used = new Set();
+    const maxByPfx = { P: 0, E: 0, A: 0 };
+    for (let i = 0; i < items.length; i += 1) {
+      const m = items[i];
+      const pfx = normMepPrefix(m.code ? m.code.charAt(0) : '', m.category);
+      const n = parseCodeNum(m.code, pfx);
+      if (n > 0 && !used.has(pfx + n)) {
+        m.code = pfx + n;
+        used.add(m.code);
+        if (n > maxByPfx[pfx]) maxByPfx[pfx] = n;
+      } else {
+        m.code = '';
+      }
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      const m = items[i];
+      if (!m.code) {
+        const pfx = normMepPrefix('', m.category);
+        maxByPfx[pfx] += 1;
+        m.code = pfx + maxByPfx[pfx];
+        used.add(m.code);
+      }
+    }
+  }
+
   function validateDocument(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
       return { valid: false, errors: ['문서 형식이 올바르지 않습니다.'], document: null };
     }
     const incomingSchema = input.schemaVersion || input.schema;
     if (incomingSchema !== SCHEMA_VERSION) {
-      return {
-        valid: false,
-        errors: ['지원하지 않는 스키마 버전입니다: ' + String(incomingSchema || '(없음)')],
-        document: null
-      };
+      return { valid: false, errors: ['지원하지 않는 스키마 버전입니다: ' + String(incomingSchema || '(없음)')], document: null };
     }
     if (!input.project || typeof input.project !== 'object') {
       return { valid: false, errors: ['project 항목이 누락되었습니다.'], document: null };
@@ -369,65 +422,12 @@
     const doc = createEmptyDocument(input);
     doc.zones = dedupeById(input.zones, 'zon').map(normalizeZone);
     doc.walls = dedupeById(input.walls, 'wal').map(normalizeWall);
-    const usedWallCodes = new Set();
-    let maxWallNum = 0;
-    for (let i = 0; i < doc.walls.length; i += 1) {
-      const n = parseWallCodeNumber(doc.walls[i].code);
-      if (n > 0 && !usedWallCodes.has('W' + n)) {
-        doc.walls[i].code = 'W' + n;
-        usedWallCodes.add(doc.walls[i].code);
-        if (n > maxWallNum) maxWallNum = n;
-      } else {
-        doc.walls[i].code = '';
-      }
-    }
-    for (let i = 0; i < doc.walls.length; i += 1) {
-      if (!doc.walls[i].code) {
-        maxWallNum += 1;
-        doc.walls[i].code = 'W' + maxWallNum;
-        usedWallCodes.add(doc.walls[i].code);
-      }
-    }
+    assignSequentialCodes(doc.walls, 'W', parseWallCodeNumber);
     doc.columns = dedupeById(input.columns, 'col').map(normalizeColumn);
-    const usedColCodes = new Set();
-    let maxColNum = 0;
-    for (let i = 0; i < doc.columns.length; i += 1) {
-      const n = parseColumnCodeNumber(doc.columns[i].code);
-      if (n > 0 && !usedColCodes.has('C' + n)) {
-        doc.columns[i].code = 'C' + n;
-        usedColCodes.add(doc.columns[i].code);
-        if (n > maxColNum) maxColNum = n;
-      } else {
-        doc.columns[i].code = '';
-      }
-    }
-    for (let i = 0; i < doc.columns.length; i += 1) {
-      if (!doc.columns[i].code) {
-        maxColNum += 1;
-        doc.columns[i].code = 'C' + maxColNum;
-        usedColCodes.add(doc.columns[i].code);
-      }
-    }
+    assignSequentialCodes(doc.columns, 'C', parseColumnCodeNumber);
     doc.beams = dedupeById(input.beams, 'bm').map(normalizeBeam);
-    const usedBeamCodes = new Set();
-    let maxBeamNum = 0;
-    for (let i = 0; i < doc.beams.length; i += 1) {
-      const n = parseBeamCodeNumber(doc.beams[i].code);
-      if (n > 0 && !usedBeamCodes.has('B' + n)) {
-        doc.beams[i].code = 'B' + n;
-        usedBeamCodes.add(doc.beams[i].code);
-        if (n > maxBeamNum) maxBeamNum = n;
-      } else {
-        doc.beams[i].code = '';
-      }
-    }
-    for (let i = 0; i < doc.beams.length; i += 1) {
-      if (!doc.beams[i].code) {
-        maxBeamNum += 1;
-        doc.beams[i].code = 'B' + maxBeamNum;
-        usedBeamCodes.add(doc.beams[i].code);
-      }
-    }
+    assignSequentialCodes(doc.beams, 'B', parseBeamCodeNumber);
+
     const wallIdSet = new Set(doc.walls.map((w) => w.id));
     doc.openings = dedupeById(input.openings, 'opn').map(normalizeOpening).filter((o) => !o.wallId || wallIdSet.has(o.wallId));
     const usedOp = new Set();
@@ -452,11 +452,12 @@
         usedOp.add(o.code);
       }
     }
+
+    doc.mep = dedupeById(input.mep, 'mep').map(normalizeMep);
+    assignMepCodes(doc.mep);
     doc.objects = dedupeById(input.objects, 'obj').map(normalizeObject);
     doc.dimensions = dedupeById(input.dimensions, 'dim').map(normalizeDimension);
-    const usedDm = new Set(); let maxDm = 0;
-    doc.dimensions.forEach((dm) => { const n = parseDimensionCodeNumber(dm.code); if (n > 0 && !usedDm.has('DM' + n)) { dm.code = 'DM' + n; usedDm.add(dm.code); if (n > maxDm) maxDm = n; } else dm.code = ''; });
-    doc.dimensions.forEach((dm) => { if (!dm.code) { maxDm += 1; dm.code = 'DM' + maxDm; } });
+    assignSequentialCodes(doc.dimensions, 'DM', parseDimensionCodeNumber);
     doc.markups = dedupeById(input.markups, 'mkp').map(normalizeMarkup);
     doc.project.updatedAt = nowIso();
 
@@ -467,6 +468,9 @@
     SCHEMA_VERSION,
     SCHEMA_ID: SCHEMA_VERSION,
     APP_VERSION,
+    MEP_CATEGORIES,
+    MEP_MOUNTS,
+    MEP_STATUSES,
     generateId,
     dedupeById,
     dedupeStrings,
@@ -480,6 +484,8 @@
     nextOpeningCode,
     parseDimensionCodeNumber,
     nextDimensionCode,
+    parseMepCodeNumber,
+    nextMepCode,
     createEmptyDocument,
     validateDocument
   };

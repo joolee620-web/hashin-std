@@ -1,0 +1,266 @@
+/* Hashin STD. v0.6.0 — MEP / Fixed Field Markers (설비) */
+.mep-label-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.mep-badge {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px 0 4px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  color: #cbd5e1;
+  background: rgba(11, 15, 23, 0.92);
+  border: 1px solid rgba(203, 213, 225, 0.55);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.mep-badge[hidden] { display: none; }
+.mep-badge-ico { flex: 0 0 auto; }
+
+.mep-badge.status-demo {
+  color: #fca5a5;
+  background: rgba(52, 12, 12, 0.9);
+  border-style: dashed;
+  border-color: rgba(248, 113, 113, 0.85);
+}
+
+.mep-badge.status-new {
+  color: #bae6fd;
+  background: rgba(12, 34, 52, 0.92);
+  border-color: rgba(56, 189, 248, 0.9);
+}
+
+.mep-badge.selected {
+  color: #f8fafc;
+  background: rgba(14, 116, 144, 0.95);
+  border-style: solid;
+  border-color: rgba(125, 211, 252, 0.98);
+  z-index: 18;
+}
+
+/* Draft Bar (#mepDraftBar) — strictly dark-glass, zero horizontal overflow on 390px */
+.mep-draft-bar {
+  position: fixed;
+  z-index: 19;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(50px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  background: rgba(11, 15, 23, 0.94);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-glass);
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+}
+
+.mep-draft-bar[hidden] { display: none; }
+
+.mep-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mep-cat-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.mep-cat-btn {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mep-cat-btn.active {
+  color: #f8fafc;
+  background: rgba(56, 189, 248, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55);
+}
+
+.mep-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mep-item-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mep-item-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mep-item-chip svg { flex: 0 0 auto; opacity: 0.9; }
+.mep-chip-label { overflow: hidden; text-overflow: ellipsis; }
+
+.mep-item-chip.active {
+  color: #f0f9ff;
+  background: rgba(14, 116, 144, 0.42);
+  border-color: rgba(56, 189, 248, 0.85);
+}
+
+/* Select HUD (#mepSelectHud) */
+.mep-select-hud {
+  position: fixed;
+  z-index: 22;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(56px + var(--safe-top));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: rgba(11, 15, 23, 0.94);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-glass);
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+}
+
+.mep-select-hud[hidden] { display: none; }
+
+.mep-status-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.6);
+}
+
+.mep-status-btn {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mep-status-btn.active[data-status="keep"] { color: #f8fafc; background: rgba(100, 116, 139, 0.45); }
+.mep-status-btn.active[data-status="demo"] { color: #fecaca; background: rgba(185, 28, 28, 0.52); }
+.mep-status-btn.active[data-status="new"]  { color: #e0f2fe; background: rgba(14, 116, 144, 0.62); }
+
+.mep-size-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  min-width: 148px;
+  border-radius: 10px;
+  background: rgba(11, 15, 23, 0.96);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  z-index: 30;
+}
+
+.mep-size-popover[hidden] { display: none; }
+
+.mep-memo-text {
+  width: 100%;
+  font-size: 10.5px;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.55);
+  border-radius: 6px;
+  padding: 2px 6px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mep-memo-text[hidden] { display: none; }
+
+/* Clear strictly above 퀵 치수 (quick-size) on mobile / tablet */
+@media (max-width: 1280px) {
+  .mep-draft-bar {
+    bottom: calc(96px + var(--safe-bottom));
+  }
+}
+
+@media (max-width: 600px) {
+  .mep-draft-bar {
+    width: calc(100vw - 16px);
+    padding: 5px 6px;
+  }
+  .mep-cat-btn { padding: 0 7px; font-size: 10.5px; }
+  .mep-item-chip { padding: 0 4px; font-size: 10px; gap: 3px; height: 28px; }
+  .mep-item-chip svg { width: 11px; height: 11px; }
+  .mep-select-hud {
+    top: calc(134px + var(--safe-top));
+    width: calc(100vw - 16px);
+    padding: 5px 6px;
+    gap: 4px;
+  }
+  .mep-status-btn { padding: 0 6px; font-size: 10px; }
+}
+
+/* Ensure toast never overlaps #mepDraftBar */
+.app-root:has(#mepDraftBar:not([hidden])) .toast {
+  bottom: calc(132px + var(--safe-bottom));
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.5.4';
+const CACHE_NAME = 'hashin-std-v0.6.0';
 
 const CORE_ASSETS = [
   './',
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './css/draft_bars.css',
   './css/openings.css',
   './css/dims.css',
+  './css/mep.css',
   './vendor/three.min.js',
   './core/schema.js',
   './core/state.js',
@@ -39,8 +40,11 @@ const CORE_ASSETS = [
   './ui/opening_hud.js',
   './ui/opening_ui.js',
   './ui/dim_ui.js',
+  './engine/mep_catalog.js',
+  './engine/mep_view.js',
+  './engine/mep_draft.js',
   './ui/shell.js',
-  './dev/quick_size_test.js' // removable test script
+  './ui/mep_ui.js'
 ];
 
 self.addEventListener('install', (event) => {
