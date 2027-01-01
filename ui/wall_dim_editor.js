@@ -1,0 +1,232 @@
+(function (global) {
+  'use strict';
+
+  function wallLenAndBasis(w) {
+    if (!w || !w.p1 || !w.p2) return null;
+    const dx = Number(w.p2.x) - Number(w.p1.x);
+    const dy = Number(w.p2.y) - Number(w.p1.y);
+    const len = Math.hypot(dx, dy);
+    if (len < 10) return null;
+    return { len, x1: Number(w.p1.x), y1: Number(w.p1.y), ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len, height: Number(w.heightMm) || 2400, thickness: Number(w.thicknessMm) || 120 };
+  }
+
+  function init(ctx) {
+    if (global.HashinApp && global.HashinApp.wallTempDims) return global.HashinApp.wallTempDims;
+    const world = ctx.world;
+    const showToast = ctx.showToast || function () {};
+    if (!world || world.isFallback || !global.HashinWallTempDims) return null;
+
+    const pop = document.getElementById('wallDimEditor');
+    const titleEl = document.getElementById('wdeTitle');
+    const input = document.getElementById('wdeInput');
+    const applyBtn = document.getElementById('wdeApplyBtn');
+    const closeBtn = document.getElementById('wdeCloseBtn');
+    let activeSeg = null;
+
+    function closeEditor() {
+      activeSeg = null;
+      if (pop) pop.hidden = true;
+    }
+
+    function openEditor(seg, rect) {
+      if (!pop || !seg) return;
+      activeSeg = seg;
+      if (titleEl) titleEl.textContent = seg.title || '치수 수정';
+      if (input) input.value = String(Math.round(seg.value));
+      pop.hidden = false;
+
+      const pw = pop.offsetWidth || 216;
+      const ph = pop.offsetHeight || 118;
+      const pad = 8;
+      const cx = rect ? (rect.left + rect.width * 0.5) : global.innerWidth * 0.5;
+      const cy = rect ? (rect.bottom + 8) : global.innerHeight * 0.4;
+      const left = Math.max(pad, Math.min(global.innerWidth - pw - pad, Math.round(cx - pw * 0.5)));
+      const top = Math.max(pad, Math.min(global.innerHeight - ph - pad, Math.round(cy)));
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }
+
+    function applyEdit(rawVal) {
+      if (!activeSeg) return false;
+      const val = Math.round(Number(rawVal));
+      if (!Number.isFinite(val) || val < 0) {
+        showToast('0 이상의 숫자를 입력해');
+        return false;
+      }
+      const snap = global.HashinState.getSnapshot();
+      const nextDoc = JSON.parse(JSON.stringify(snap.doc));
+      const wall = (nextDoc.walls || []).find((w) => w.id === activeSeg.wallId);
+      const b = wallLenAndBasis(wall);
+      if (!wall || !b) { closeEditor(); return false; }
+
+      const ops = (nextDoc.openings || []).filter((o) => o && o.wallId === wall.id)
+        .sort((a, c) => (Number(a.offsetMm) || 0) - (Number(c.offsetMm) || 0));
+
+      const k = activeSeg.kind;
+      if (k === 'left') {
+        const op = ops.find((o) => o.id === activeSeg.openingId);
+        if (!op) { closeEditor(); return false; }
+        const wMm = Math.round(Number(op.widthMm) || 800);
+        const idx = ops.indexOf(op);
+        const maxStart = idx < ops.length - 1
+          ? Math.round((Number(ops[idx + 1].offsetMm) || b.len) - wMm)
+          : Math.round(b.len - wMm);
+        if (val > Math.round(b.len - wMm)) {
+          showToast('벽 길이를 초과해');
+          return false;
+        }
+        if (val > maxStart) {
+          showToast('인접 개구부와 겹쳐');
+          return false;
+        }
+        op.offsetMm = val;
+      } else if (k === 'right') {
+        const op = ops.find((o) => o.id === activeSeg.openingId);
+        if (!op) { closeEditor(); return false; }
+        const wMm = Math.round(Number(op.widthMm) || 800);
+        const newStart = Math.round(b.len - val - wMm);
+        if (newStart < 0) {
+          showToast('벽 길이를 초과해');
+          return false;
+        }
+        const idx = ops.indexOf(op);
+        if (idx > 0) {
+          const prev = ops[idx - 1];
+          const prevEnd = Math.round((Number(prev.offsetMm) || 0) + (Number(prev.widthMm) || 800));
+          if (newStart < prevEnd) {
+            showToast('인접 개구부와 겹쳐');
+            return false;
+          }
+        }
+        op.offsetMm = newStart;
+      } else if (k === 'gap') {
+        const prev = ops.find((o) => o.id === activeSeg.prevOpeningId);
+        const nxt = ops.find((o) => o.id === activeSeg.openingId);
+        if (!prev || !nxt) { closeEditor(); return false; }
+        const prevEnd = Math.round((Number(prev.offsetMm) || 0) + (Number(prev.widthMm) || 800));
+        const nxtW = Math.round(Number(nxt.widthMm) || 800);
+        const newStart = prevEnd + val;
+        if (newStart + nxtW > Math.round(b.len)) {
+          showToast('벽 길이를 초과해');
+          return false;
+        }
+        nxt.offsetMm = newStart;
+      } else if (k === 'width') {
+        const op = ops.find((o) => o.id === activeSeg.openingId);
+        if (!op) { closeEditor(); return false; }
+        if (val < 100) {
+          showToast('최소 폭은 100mm야');
+          return false;
+        }
+        const start = Math.round(Number(op.offsetMm) || 0);
+        const idx = ops.indexOf(op);
+        const maxEnd = idx < ops.length - 1
+          ? Math.round(Number(ops[idx + 1].offsetMm) || b.len)
+          : Math.round(b.len);
+        if (start + val > Math.round(b.len)) {
+          showToast('벽 길이를 초과해');
+          return false;
+        }
+        if (start + val > maxEnd) {
+          showToast('인접 개구부와 겹쳐');
+          return false;
+        }
+        op.widthMm = val;
+      } else if (k === 'mepOffset') {
+        const m = (nextDoc.mep || []).find((x) => x.id === activeSeg.mepId);
+        if (!m) { closeEditor(); return false; }
+        const clamped = Math.max(0, Math.min(Math.round(b.len), val));
+        m.wallOffsetMm = clamped;
+        const side = ((Number(m.x) - b.x1) * b.nx + (Number(m.y) - b.y1) * b.ny) >= 0 ? 1 : -1;
+        const outOff = b.thickness * 0.5 + (Number(m.depthMm) || 40) * 0.5;
+        m.x = Math.round(b.x1 + b.ux * clamped + b.nx * side * outOff);
+        m.y = Math.round(b.y1 + b.uy * clamped + b.ny * side * outOff);
+      } else if (k === 'mepZ') {
+        const m = (nextDoc.mep || []).find((x) => x.id === activeSeg.mepId);
+        if (!m) { closeEditor(); return false; }
+        m.elevZ = Math.max(0, Math.min(Math.round(b.height), val));
+      } else {
+        closeEditor();
+        return false;
+      }
+
+      const ok = global.HashinState.setDocument(nextDoc, { reason: 'doc' });
+      if (ok) {
+        showToast(val.toLocaleString('ko-KR') + 'mm 적용됨');
+        closeEditor();
+      }
+      return ok;
+    }
+
+    const tempDims = global.HashinWallTempDims.createWallTempDims(world, {
+      onPillClick: openEditor
+    });
+
+    if (pop) {
+      pop.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pop.querySelectorAll('.wde-nudge-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (!input) return;
+          const cur = Number(input.value) || 0;
+          const delta = Number(b.dataset.delta) || 0;
+          input.value = String(Math.max(0, Math.round(cur + delta)));
+          input.focus();
+        });
+      });
+    }
+    if (applyBtn) applyBtn.addEventListener('click', () => { if (input) applyEdit(input.value); });
+    if (closeBtn) closeBtn.addEventListener('click', closeEditor);
+    if (input) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); applyEdit(input.value); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
+      });
+    }
+    document.addEventListener('pointerdown', (e) => {
+      if (pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('.temp-dim-pill')) {
+        closeEditor();
+      }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEditor(); });
+
+    global.HashinState.subscribe((snap, reason) => {
+      if (reason === 'selection' || reason === 'tool' || reason === 'appMode' || reason === 'view' || reason === 'reset') {
+        closeEditor();
+      }
+      tempDims.sync();
+    });
+
+    tempDims.sync();
+
+    const api = { tempDims, openEditor, closeEditor, applyEdit };
+    if (global.HashinApp) global.HashinApp.wallTempDims = api;
+    global.HashinWallDimEditor = api;
+    return api;
+  }
+
+  function autoBoot() {
+    let tries = 0;
+    function attempt() {
+      if (global.HashinApp && global.HashinApp.world && global.HashinApp.interact && global.HashinApp.mepUI) {
+        init({
+          world: global.HashinApp.world,
+          showToast: global.HashinShell ? global.HashinShell.showToast : function () {}
+        });
+        return;
+      }
+      tries += 1;
+      if (tries < 30) global.setTimeout(attempt, 25);
+    }
+    attempt();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', autoBoot, { once: true });
+  } else {
+    autoBoot();
+  }
+})(window);

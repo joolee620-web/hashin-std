@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./css/dims.css">
   <link rel="stylesheet" href="./css/mep.css">
   <link rel="stylesheet" href="./css/hide.css">
+  <link rel="stylesheet" href="./css/temp_dims.css">
 </head>
 <body>
   <div id="app" class="app-root" data-app-mode="measure">
@@ -22,7 +23,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.6.1</span>
+          <span class="brand-ver">v0.6.2</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -347,6 +348,24 @@
         <button type="button" id="hiddenShowAllBtn" class="hide-show-all-btn">전체 표시</button>
       </div>
     </div>
+    <div id="tempDimLayer" class="temp-dim-layer"></div>
+    <div id="wallDimEditor" class="wall-dim-editor" hidden role="dialog" aria-label="임시 치수 수정">
+      <div class="wde-head">
+        <span id="wdeTitle" class="wde-title">W1 · 좌여유 (D1)</span>
+        <button type="button" id="wdeCloseBtn" class="wde-close-btn" aria-label="닫기">×</button>
+      </div>
+      <div class="wde-input-row">
+        <input type="number" id="wdeInput" class="wde-input" inputmode="numeric" aria-label="치수 값 (mm)">
+        <span class="wde-unit">mm</span>
+        <button type="button" id="wdeApplyBtn" class="wde-apply-btn">적용</button>
+      </div>
+      <div class="wde-nudges">
+        <button type="button" class="wde-nudge-btn" data-delta="-100">-100</button>
+        <button type="button" class="wde-nudge-btn" data-delta="-50">-50</button>
+        <button type="button" class="wde-nudge-btn" data-delta="50">+50</button>
+        <button type="button" class="wde-nudge-btn" data-delta="100">+100</button>
+      </div>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <footer class="bottom-bar" aria-label="상태 표시줄">
@@ -400,6 +419,8 @@
   <script src="./engine/mep_draft.js"></script>
   <script src="./ui/shell.js"></script>
   <script src="./ui/mep_ui.js"></script>
+  <script src="./engine/wall_temp_dims.js"></script>
   <script src="./ui/hide_ui.js"></script>
+  <script src="./ui/wall_dim_editor.js"></script>
 </body>
 </html>

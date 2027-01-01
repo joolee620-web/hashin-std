@@ -1,0 +1,202 @@
+/* Hashin STD. v0.6.2 — Clickable Temporary CAD Dimension Lines & Editor */
+.temp-dim-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 17;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.temp-dim-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+.temp-dim-line {
+  stroke: rgba(56, 189, 248, 0.9);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+
+.temp-dim-line.total {
+  stroke: rgba(148, 163, 184, 0.72);
+  stroke-dasharray: 4 3;
+}
+
+.temp-dim-line.mep {
+  stroke: rgba(125, 211, 252, 0.78);
+  stroke-dasharray: 2 2;
+}
+
+.temp-dim-ext {
+  stroke: rgba(56, 189, 248, 0.36);
+  stroke-width: 1;
+}
+
+.temp-dim-tick {
+  stroke: rgba(125, 211, 252, 0.95);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.temp-dim-pill {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: nowrap;
+  color: #e0f2fe;
+  background: rgba(11, 18, 30, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.78);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.temp-dim-pill[hidden] {
+  display: none;
+}
+
+.temp-dim-pill.editable {
+  cursor: pointer;
+}
+
+.temp-dim-pill.editable:hover,
+.temp-dim-pill.editable:focus-visible {
+  color: #f8fafc;
+  background: rgba(14, 116, 144, 0.92);
+  border-color: rgba(125, 211, 252, 0.98);
+  outline: none;
+}
+
+.temp-dim-pill.total {
+  pointer-events: none;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.temp-dim-pill.mep {
+  color: #bae6fd;
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+/* Numeric editor popover (#wallDimEditor) */
+.wall-dim-editor {
+  position: fixed;
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: min(232px, calc(100vw - 16px));
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(11, 15, 23, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  box-sizing: border-box;
+}
+
+.wall-dim-editor[hidden] {
+  display: none;
+}
+
+.wde-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wde-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #e0f2fe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wde-close-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  cursor: pointer;
+}
+
+.wde-input-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wde-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  outline: none;
+}
+
+.wde-input:focus {
+  border-color: rgba(56, 189, 248, 0.9);
+}
+
+.wde-unit {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.wde-apply-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f0f9ff;
+  background: rgba(14, 116, 144, 0.65);
+  border: 1px solid rgba(56, 189, 248, 0.8);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wde-nudges {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.wde-nudge-btn {
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  cursor: pointer;
+}
