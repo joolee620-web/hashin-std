@@ -21,7 +21,17 @@
     const input = document.getElementById('wdeInput');
     const applyBtn = document.getElementById('wdeApplyBtn');
     const closeBtn = document.getElementById('wdeCloseBtn');
+    const scopeRow = document.getElementById('wdeScopeRow');
     let activeSeg = null;
+    let activeScope = 'room';
+
+    function setScope(nextScope) {
+      activeScope = nextScope === 'wall' ? 'wall' : 'room';
+      if (!scopeRow) return;
+      scopeRow.querySelectorAll('.wde-scope-btn').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.scope === activeScope);
+      });
+    }
 
     function closeEditor() {
       activeSeg = null;
@@ -33,6 +43,10 @@
       activeSeg = seg;
       if (titleEl) titleEl.textContent = seg.title || '치수 수정';
       if (input) input.value = String(Math.round(seg.value));
+      if (scopeRow) {
+        scopeRow.hidden = seg.kind !== 'wallLen';
+        setScope('room');
+      }
       pop.hidden = false;
 
       const pw = pop.offsetWidth || 216;
@@ -107,7 +121,11 @@
         const opStart = (o) => opCenter(o) - opWidth(o) * 0.5;
         const opEnd = (o) => opCenter(o) + opWidth(o) * 0.5;
 
-        if (k === 'left') {
+        if (k === 'wallLen') {
+          if (!global.HashinWallResize || !global.HashinWallResize.resizeWallLength) { closeEditor(); return false; }
+          const res = global.HashinWallResize.resizeWallLength(nextDoc, wall.id, val, Boolean(activeSeg.isClearLen), insets, { scope: activeScope });
+          if (!res.ok) { showToast(res.error || '길이를 변경할 수 없어'); return false; }
+        } else if (k === 'left') {
           const op = ops.find((o) => o.id === activeSeg.openingId);
           if (!op) { closeEditor(); return false; }
           const wMm = opWidth(op);
@@ -221,6 +239,11 @@
 
     if (pop) {
       pop.addEventListener('pointerdown', (e) => e.stopPropagation());
+      if (scopeRow) {
+        scopeRow.querySelectorAll('.wde-scope-btn').forEach((b) => {
+          b.addEventListener('click', () => setScope(b.dataset.scope));
+        });
+      }
       pop.querySelectorAll('.wde-nudge-btn').forEach((b) => {
         b.addEventListener('click', () => {
           if (!input) return;

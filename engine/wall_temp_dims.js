@@ -174,8 +174,12 @@
       // Overall clear/total line above wall top (or outer band in Plan)
       segs.push(Object.assign({
         key: 'total_' + wall.id,
-        kind: 'total',
-        editable: false,
+        kind: 'wallLen',
+        editable: true,
+        wallId: wall.id,
+        wallCode: wCode,
+        isClearLen: hasInset,
+        title: wCode + ' · ' + (hasInset ? '내경 길이' : '전체 길이'),
         label: (hasInset ? '내경 ' : '전체 ') + fmtMm(insets.overallClear),
         value: insets.overallClear,
         p1: worldAt(b, insets.clearStart, zTotal, outTotal),
@@ -271,7 +275,7 @@
         if (!valid) continue;
 
         const isMep = s.kind === 'mepOffset' || s.kind === 'mepZ' || s.kind === 'mepLeft' || s.kind === 'mepRight' || s.kind === 'mepX' || s.kind === 'mepY';
-        const lineCls = (s.kind === 'total' || s.kind === 'span') ? 'temp-dim-line total' : (isMep ? 'temp-dim-line mep' : 'temp-dim-line');
+        const lineCls = (s.kind === 'total' || s.kind === 'wallLen' || s.kind === 'span') ? 'temp-dim-line total' : (isMep ? 'temp-dim-line mep' : 'temp-dim-line');
         svgEl.appendChild(makeSvgLine(a.x, a.y, c.x, c.y, lineCls));
 
         // Extension lines along wall face / door jambs
@@ -315,14 +319,14 @@
         el.dataset.tempKind = s.kind;
         el.dataset.tempKey = s.key;
         el.dataset.tempValue = String(s.value);
-        const isNarrow = !isMep && s.kind !== 'total' && dlen < 42;
-        el.className = 'temp-dim-pill' + (s.editable ? ' editable' : ' total') + (isMep ? ' mep' : '') + (isNarrow ? ' compact' : '');
+        const isNarrow = !isMep && s.kind !== 'total' && s.kind !== 'wallLen' && dlen < 42;
+        el.className = 'temp-dim-pill' + (s.editable ? ' editable' : ' total') + (s.kind === 'wallLen' ? ' wall-len' : '') + (isMep ? ' mep' : '') + (isNarrow ? ' compact' : '');
         el.textContent = s.label;
         el.style.left = Math.round(mx) + 'px';
         el.style.top = Math.round(my) + 'px';
         el.hidden = false;
 
-        if (s.kind !== 'total') {
+        if (s.kind !== 'total' && s.kind !== 'wallLen') {
           chainPills.push({ el, mx, my, isMep });
         }
       }
