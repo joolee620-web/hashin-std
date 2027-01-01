@@ -88,8 +88,12 @@
         .filter((o) => o && o.wallId === wall.id && !isHidden(o.id))
         .map((o) => {
           const width = Math.max(50, Math.round(Number(o.widthMm) || 800));
-          const start = Math.max(0, Math.min(b.len - width, Math.round(Number(o.offsetMm) || 0)));
-          return { raw: o, id: o.id, code: o.code || 'D?', start, end: start + width, width };
+          const half = width * 0.5;
+          const rawCenter = Number.isFinite(Number(o.offsetMm)) ? Number(o.offsetMm) : (b.len * 0.5);
+          const center = Math.max(half, Math.min(b.len - half, rawCenter));
+          const start = Math.round(center - half);
+          const end = Math.round(center + half);
+          return { raw: o, id: o.id, code: o.code || 'D?', start, end, width, center };
         })
         .sort((a, c) => a.start - c.start);
 
