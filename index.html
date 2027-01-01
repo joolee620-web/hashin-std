@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/draft_bars.css">
   <link rel="stylesheet" href="./css/openings.css">
+  <link rel="stylesheet" href="./css/dims.css">
 </head>
 <body>
   <div id="app" class="app-root" data-app-mode="measure">
@@ -19,7 +20,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.4.3</span>
+          <span class="brand-ver">v0.5.0</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -67,6 +68,10 @@
       <button type="button" class="menu-item" id="btnCenterlineToggle">
         <span>센터선 표시</span>
         <span id="centerlineToggleBadge" class="menu-badge">OFF</span>
+      </button>
+      <button type="button" class="menu-item" id="btnDimsToggle">
+        <span>치수 표시</span>
+        <span id="dimsToggleBadge" class="menu-badge on">ON</span>
       </button>
       <button type="button" class="menu-item" id="btnFullscreenToggle">
         <span>전체화면 모드</span>
@@ -270,6 +275,17 @@
       <button type="button" id="opUndoBtn" class="wall-bar-btn">되돌리기</button>
       <button type="button" id="opCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="개구부 배치 종료" title="개구부 배치 종료">×</button>
     </div>
+    <div id="dimSelectHud" class="dim-select-hud" hidden aria-label="선택 치수 제어">
+      <span id="dimSelCode" class="wall-elev-code">DM1</span>
+      <span class="wall-elev-sep" aria-hidden="true">·</span>
+      <span id="dimSelLen" class="col-sel-dim">1,800mm</span>
+      <button type="button" id="dimDeleteBtn" class="elev-action-btn danger" aria-label="선택 치수 삭제">삭제</button>
+    </div>
+    <div id="dimDraftBar" class="dim-draft-bar" hidden aria-label="수동 치수 제어">
+      <span id="dimLiveReadout" class="dim-live-readout">시작점 탭</span>
+      <button type="button" id="dimUndoBtn" class="wall-bar-btn">되돌리기</button>
+      <button type="button" id="dimCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="치수 도구 종료" title="치수 도구 종료">×</button>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <footer class="bottom-bar" aria-label="상태 표시줄">
@@ -305,6 +321,8 @@
   <script src="./engine/opening_open.js"></script>
   <script src="./engine/opening_view.js"></script>
   <script src="./engine/opening_draft.js"></script>
+  <script src="./engine/dim_auto.js"></script>
+  <script src="./engine/dim_manual.js"></script>
   <script src="./engine/interact.js"></script>
   <script src="./ui/input_cad.js"></script>
   <script src="./ui/tool_rail.js"></script>
@@ -314,6 +332,7 @@
   <script src="./ui/height_chip.js"></script>
   <script src="./ui/opening_hud.js"></script>
   <script src="./ui/opening_ui.js"></script>
+  <script src="./ui/dim_ui.js"></script>
   <script src="./ui/shell.js"></script>
   <!-- Removable test script -->
   <script src="./dev/quick_size_test.js?v=0.4.0"></script>

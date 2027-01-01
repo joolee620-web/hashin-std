@@ -33,6 +33,7 @@
     const btnBle = document.getElementById('btnBleConnect');
     const btnGrid = document.getElementById('btnGridToggle');
     const btnCenter = document.getElementById('btnCenterlineToggle');
+    const btnDims = document.getElementById('btnDimsToggle');
     const btnFs = document.getElementById('btnFullscreenToggle');
     const btnImport = document.getElementById('btnJsonImport');
     const btnExport = document.getElementById('btnJsonExport');
@@ -45,9 +46,11 @@
 
     let gridVisible = global.HashinStorage.loadGridVisible();
     let centerVisible = global.HashinStorage.loadCenterlineVisible();
+    let dimsVisible = global.HashinStorage.loadDimsVisible ? global.HashinStorage.loadDimsVisible() : true;
     let fsEnabled = global.HashinStorage.loadFullscreenPref();
     updateToggleBadge('gridToggleBadge', gridVisible);
     updateToggleBadge('centerlineToggleBadge', centerVisible);
+    updateToggleBadge('dimsToggleBadge', dimsVisible);
     updateToggleBadge('fullscreenToggleBadge', fsEnabled);
 
     if (fsEnabled && !document.fullscreenElement) {
@@ -104,6 +107,22 @@
           if (global.HashinApp && global.HashinApp.beamView) global.HashinApp.beamView.sync();
         }
         ctx.showToast(centerVisible ? '센터선 표시 ON' : '센터선 표시 OFF');
+      });
+    }
+
+    if (btnDims) {
+      btnDims.addEventListener('click', () => {
+        dimsVisible = !dimsVisible;
+        if (global.HashinStorage.saveDimsVisible) global.HashinStorage.saveDimsVisible(dimsVisible);
+        updateToggleBadge('dimsToggleBadge', dimsVisible);
+        if (global.HashinApp && global.HashinApp.dims) global.HashinApp.dims.setVisible(dimsVisible);
+        ctx.showToast(dimsVisible ? '치수 표시 ON' : '치수 표시 OFF');
+      });
+    }
+
+    if (global.HashinDimUI && typeof global.HashinDimUI.init === 'function') {
+      queueMicrotask(() => {
+        global.HashinDimUI.init(ctx);
       });
     }
 

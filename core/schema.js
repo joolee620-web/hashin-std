@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.4.3';
+  const APP_VERSION = 'v0.5.0';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window', 'open'];
   const REF_FACES = ['inner', 'center'];
@@ -37,22 +37,18 @@
     return typeof value === 'string' ? value : (fallback || '');
   }
 
-  function parseWallCodeNumber(code) {
-    if (typeof code !== 'string') return 0;
-    const m = /^W(\d+)$/i.exec(code.trim());
+  function parseWallCodeNumber(c) { const m = typeof c === 'string' ? /^W(\d+)$/i.exec(c.trim()) : null; return m ? Number(m[1]) : 0; }
+  function parseColumnCodeNumber(c) { const m = typeof c === 'string' ? /^C(\d+)$/i.exec(c.trim()) : null; return m ? Number(m[1]) : 0; }
+  function parseBeamCodeNumber(c) { const m = typeof c === 'string' ? /^B(\d+)$/i.exec(c.trim()) : null; return m ? Number(m[1]) : 0; }
+
+  function parseDimensionCodeNumber(code) {
+    const m = typeof code === 'string' ? /^DM(\d+)$/i.exec(code.trim()) : null;
     return m ? Number(m[1]) : 0;
   }
-
-  function parseColumnCodeNumber(code) {
-    if (typeof code !== 'string') return 0;
-    const m = /^C(\d+)$/i.exec(code.trim());
-    return m ? Number(m[1]) : 0;
-  }
-
-  function parseBeamCodeNumber(code) {
-    if (typeof code !== 'string') return 0;
-    const m = /^B(\d+)$/i.exec(code.trim());
-    return m ? Number(m[1]) : 0;
+  function nextDimensionCode(dims) {
+    let maxN = 0;
+    (Array.isArray(dims) ? dims : []).forEach((d) => { const n = parseDimensionCodeNumber(d && d.code); if (n > maxN) maxN = n; });
+    return 'DM' + (maxN + 1);
   }
 
   function normOpeningKind(v) {
@@ -300,13 +296,23 @@
   }
 
   function normalizeDimension(dim) {
-    return {
+    const rawCode = toStr(dim.code, '').trim();
+    const validCode = /^DM\d+$/i.test(rawCode) ? ('DM' + Number(rawCode.slice(2))) : '';
+    const hasPts = dim.start && typeof dim.start === 'object' && dim.end && typeof dim.end === 'object';
+    const out = {
       id: dim.id,
+      code: validCode,
       targetId: toStr(dim.targetId, ''),
-      valueMm: Math.max(0, toNum(dim.valueMm, 0)),
+      valueMm: Math.max(0, toNum(dim.lengthMm != null ? dim.lengthMm : dim.valueMm, 0)),
+      lengthMm: Math.max(0, toNum(dim.lengthMm != null ? dim.lengthMm : dim.valueMm, 0)),
       locked: Boolean(dim.locked),
       source: DIM_SOURCES.indexOf(dim.source) >= 0 ? dim.source : 'manual'
     };
+    if (hasPts) {
+      out.start = { x: toNum(dim.start.x, 0), y: toNum(dim.start.y, 0), z: toNum(dim.start.z, 0) };
+      out.end = { x: toNum(dim.end.x, 0), y: toNum(dim.end.y, 0), z: toNum(dim.end.z, 0) };
+    }
+    return out;
   }
 
   function normalizeMarkupPin(pin) {
@@ -445,6 +451,9 @@
     }
     doc.objects = dedupeById(input.objects, 'obj').map(normalizeObject);
     doc.dimensions = dedupeById(input.dimensions, 'dim').map(normalizeDimension);
+    const usedDm = new Set(); let maxDm = 0;
+    doc.dimensions.forEach((dm) => { const n = parseDimensionCodeNumber(dm.code); if (n > 0 && !usedDm.has('DM' + n)) { dm.code = 'DM' + n; usedDm.add(dm.code); if (n > maxDm) maxDm = n; } else dm.code = ''; });
+    doc.dimensions.forEach((dm) => { if (!dm.code) { maxDm += 1; dm.code = 'DM' + maxDm; } });
     doc.markups = dedupeById(input.markups, 'mkp').map(normalizeMarkup);
     doc.project.updatedAt = nowIso();
 
@@ -466,6 +475,8 @@
     nextBeamCode,
     parseOpeningCodeNumber,
     nextOpeningCode,
+    parseDimensionCodeNumber,
+    nextDimensionCode,
     createEmptyDocument,
     validateDocument
   };

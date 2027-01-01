@@ -331,7 +331,8 @@
         const cols = (snap.doc && Array.isArray(snap.doc.columns)) ? snap.doc.columns : [];
         const beams = (snap.doc && Array.isArray(snap.doc.beams)) ? snap.doc.beams : [];
         const ops = (snap.doc && Array.isArray(snap.doc.openings)) ? snap.doc.openings : [];
-        const isOther = cols.some((c) => c.id === snap.selectedId) || beams.some((b) => b.id === snap.selectedId) || ops.some((o) => o.id === snap.selectedId);
+        const dims = (snap.doc && Array.isArray(snap.doc.dimensions)) ? snap.doc.dimensions : [];
+        const isOther = cols.some((c) => c.id === snap.selectedId) || beams.some((b) => b.id === snap.selectedId) || ops.some((o) => o.id === snap.selectedId) || dims.some((d) => d.id === snap.selectedId);
         if (!isOther) {
           global.HashinState.setSelectedId(null);
           return;

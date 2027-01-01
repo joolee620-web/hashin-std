@@ -9,6 +9,7 @@
   const KEY_FULLSCREEN = STORAGE_PREFIX + 'fullscreen';
   const KEY_WALL_THICKNESS = STORAGE_PREFIX + 'wall_thickness';
   const KEY_CENTERLINE = STORAGE_PREFIX + 'centerline';
+  const KEY_DIMS = STORAGE_PREFIX + 'dims';
   const KEY_WALL_HEIGHT = STORAGE_PREFIX + 'wall_height';
   const KEY_COLUMN_HEIGHT = STORAGE_PREFIX + 'column_height';
 
@@ -83,6 +84,13 @@
     return readRaw(KEY_CENTERLINE) === '1';
   }
 
+  function saveDimsVisible(visible) {
+    writeRaw(KEY_DIMS, visible ? '1' : '0');
+  }
+  function loadDimsVisible() {
+    return readRaw(KEY_DIMS) !== '0';
+  }
+
   function saveWallHeight(mm) {
     const n = Math.max(300, Math.min(10000, Math.round(Number(mm) || 2400)));
     writeRaw(KEY_WALL_HEIGHT, String(n));
@@ -143,11 +151,11 @@
 
   global.HashinStorage = {
     STORAGE_PREFIX, KEY_DOC, KEY_VIEW, KEY_APP_MODE, KEY_GRID, KEY_FULLSCREEN,
-    KEY_WALL_THICKNESS, KEY_CENTERLINE, KEY_WALL_HEIGHT, KEY_COLUMN_HEIGHT,
+    KEY_WALL_THICKNESS, KEY_CENTERLINE, KEY_DIMS, KEY_WALL_HEIGHT, KEY_COLUMN_HEIGHT,
     saveDocument, loadDocument, saveViewMode, loadViewMode,
     saveAppMode, loadAppMode, saveGridVisible, loadGridVisible,
     saveFullscreenPref, loadFullscreenPref, saveWallThickness, loadWallThickness,
-    saveCenterlineVisible, loadCenterlineVisible, saveWallHeight, loadWallHeight,
+    saveCenterlineVisible, loadCenterlineVisible, saveDimsVisible, loadDimsVisible, saveWallHeight, loadWallHeight,
     saveColumnHeight, loadColumnHeight, clearAll, exportJsonFile, parseJsonText
   };
 })(window);

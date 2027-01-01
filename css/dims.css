@@ -1,0 +1,134 @@
+/* Hashin STD. v0.5.0 — Unified Dimension System */
+.dim-label-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.dim-badge {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: #cbd5e1;
+  background: rgba(10, 14, 22, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+.dim-badge.auto {
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.dim-badge.chain {
+  color: #cbd5e1;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.dim-badge.callout {
+  color: #bae6fd;
+  font-size: 9px;
+  padding: 1px 4px;
+  background: rgba(11, 15, 23, 0.82);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.dim-badge.manual {
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.92);
+  border-color: rgba(226, 232, 240, 0.52);
+}
+
+.dim-badge.selected {
+  color: #f8fafc;
+  background: rgba(14, 116, 144, 0.94);
+  border-color: rgba(56, 189, 248, 0.98);
+}
+
+.dim-badge[hidden] {
+  display: none;
+}
+
+.dim-draft-bar {
+  position: fixed;
+  z-index: 18;
+  left: calc(12px + var(--safe-left));
+  bottom: calc(50px + var(--safe-bottom));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-glass);
+}
+
+.dim-draft-bar[hidden] {
+  display: none;
+}
+
+.dim-live-readout {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #e2e8f0;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.dim-select-hud {
+  position: fixed;
+  z-index: 21;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(56px + var(--safe-top));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px 0 11px;
+  border-radius: 999px;
+  background: rgba(11, 15, 23, 0.92);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-glass);
+  white-space: nowrap;
+}
+
+.dim-select-hud[hidden] {
+  display: none;
+}
+
+@media (max-width: 1280px) {
+  .dim-draft-bar {
+    bottom: calc(96px + var(--safe-bottom));
+  }
+}
+
+@media (max-width: 600px) {
+  .dim-draft-bar {
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 16px);
+  }
+  .dim-select-hud {
+    top: calc(124px + var(--safe-top));
+    height: 32px;
+    padding: 0 6px 0 9px;
+    gap: 5px;
+  }
+}

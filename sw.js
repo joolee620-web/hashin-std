@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.4.3';
+const CACHE_NAME = 'hashin-std-v0.5.0';
 
 const CORE_ASSETS = [
   './',
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './css/base.css',
   './css/draft_bars.css',
   './css/openings.css',
+  './css/dims.css',
   './vendor/three.min.js',
   './core/schema.js',
   './core/state.js',
@@ -25,6 +26,8 @@ const CORE_ASSETS = [
   './engine/opening_open.js',
   './engine/opening_view.js',
   './engine/opening_draft.js',
+  './engine/dim_auto.js',
+  './engine/dim_manual.js',
   './engine/interact.js',
   './ui/input_cad.js',
   './ui/tool_rail.js',
@@ -34,6 +37,7 @@ const CORE_ASSETS = [
   './ui/height_chip.js',
   './ui/opening_hud.js',
   './ui/opening_ui.js',
+  './ui/dim_ui.js',
   './ui/shell.js',
   './dev/quick_size_test.js' // removable test script
 ];
