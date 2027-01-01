@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./css/openings.css">
   <link rel="stylesheet" href="./css/dims.css">
   <link rel="stylesheet" href="./css/mep.css">
+  <link rel="stylesheet" href="./css/hide.css">
 </head>
 <body>
   <div id="app" class="app-root" data-app-mode="measure">
@@ -21,7 +22,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.6.0</span>
+          <span class="brand-ver">v0.6.1</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -49,6 +50,7 @@
     <div id="zoneStrip" class="zone-strip" aria-label="구역 태그">
       <button type="button" class="zone-pill active" data-zone="all">전체</button>
       <button type="button" class="zone-pill ghost-toggle" id="zoneGhostBtn" aria-pressed="false">고스트</button>
+      <button type="button" class="zone-pill hidden-count-pill" id="hiddenCountBtn" hidden aria-label="숨김 객체 목록">숨김 0</button>
     </div>
 
     <aside id="toolRail" class="tool-rail" aria-label="작업 도구"></aside>
@@ -328,6 +330,23 @@
       </div>
       <div id="mepItemChips" class="mep-item-chips" role="group" aria-label="설비 마커 선택"></div>
     </div>
+    <div id="hideContextMenu" class="hide-context-menu" hidden role="menu" aria-label="객체 빠른 제어">
+      <div id="hideCtxTitle" class="hide-ctx-title">W1 · 벽체</div>
+      <div class="hide-ctx-actions">
+        <button type="button" id="hideCtxEditBtn" class="hide-ctx-btn edit" role="menuitem">수정</button>
+        <button type="button" id="hideCtxHideBtn" class="hide-ctx-btn hide" role="menuitem">숨김</button>
+      </div>
+    </div>
+    <div id="hiddenListPopup" class="hidden-list-popup" hidden role="dialog" aria-modal="false" aria-label="숨김 객체 목록">
+      <div class="hide-list-head">
+        <span class="hide-list-title">숨김 객체 (<span id="hiddenListCount">0</span>)</span>
+        <button type="button" id="hiddenListCloseBtn" class="hide-close-btn" aria-label="닫기">×</button>
+      </div>
+      <div id="hiddenListBody" class="hide-list-body"></div>
+      <div class="hide-list-foot">
+        <button type="button" id="hiddenShowAllBtn" class="hide-show-all-btn">전체 표시</button>
+      </div>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <footer class="bottom-bar" aria-label="상태 표시줄">
@@ -381,5 +400,6 @@
   <script src="./engine/mep_draft.js"></script>
   <script src="./ui/shell.js"></script>
   <script src="./ui/mep_ui.js"></script>
+  <script src="./ui/hide_ui.js"></script>
 </body>
 </html>

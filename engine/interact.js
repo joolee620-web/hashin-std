@@ -2,6 +2,7 @@
   'use strict';
 
   const TAP_SLOP_PX = 8;
+  const LONG_PRESS_MS = 500;
 
   function attachInteractions(world) {
     const THREE = global.THREE;
@@ -14,6 +15,8 @@
     const activePointers = new Map();
     let draftHandler = null;
     let selectHandler = null;
+    let longPressHandler = null;
+    let lpTimer = 0;
     let panMode = false;
     let mode = null;
     let downX = 0;
@@ -58,6 +61,14 @@
 
     function setSelectHandler(handler) {
       selectHandler = typeof handler === 'function' ? handler : null;
+    }
+
+    function setLongPressHandler(handler) {
+      longPressHandler = typeof handler === 'function' ? handler : null;
+    }
+
+    function cancelLongPress() {
+      if (lpTimer) { global.clearTimeout(lpTimer); lpTimer = 0; }
     }
 
     function setPanMode(enabled) {
@@ -112,6 +123,7 @@
         downButton = e.button;
         downShift = e.shiftKey;
         movedDist = 0;
+        cancelLongPress();
         if (isDraftingActive() && !panMode && e.button === 0 && !e.shiftKey) {
           mode = 'draft-candidate';
           updateCursorState(false);
@@ -122,7 +134,19 @@
           mode = shouldPan(e) ? 'pan' : 'orbit';
           updateCursorState(mode === 'pan');
         }
+        if (longPressHandler && !isDraftingActive() && !panMode && e.button === 0 && !e.shiftKey) {
+          const px = e.clientX, py = e.clientY, pType = e.pointerType || 'touch';
+          lpTimer = global.setTimeout(() => {
+            lpTimer = 0;
+            if (activePointers.size === 1 && movedDist < TAP_SLOP_PX && longPressHandler) {
+              mode = 'long-press-fired';
+              if (global.navigator && typeof global.navigator.vibrate === 'function') { try { global.navigator.vibrate(12); } catch (err) {} }
+              longPressHandler(px, py, pType);
+            }
+          }, LONG_PRESS_MS);
+        }
       } else if (activePointers.size === 2) {
+        cancelLongPress();
         mode = 'pinch-pan';
         if (draftHandler && typeof draftHandler.clearPreview === 'function') draftHandler.clearPreview();
         const metrics = getTouchMetrics();
@@ -169,6 +193,8 @@
       lastX = e.clientX;
       lastY = e.clientY;
       movedDist = Math.max(movedDist, Math.hypot(e.clientX - downX, e.clientY - downY));
+      if (movedDist >= TAP_SLOP_PX) cancelLongPress();
+      if (mode === 'long-press-fired') return;
 
       if (mode === 'draft-candidate') {
         if (isDraftingActive() && draftHandler.handleHover) {
@@ -205,6 +231,12 @@
     }
 
     function onPointerUp(e) {
+      cancelLongPress();
+      if (mode === 'long-press-fired') {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size === 0) { mode = null; updateCursorState(false); }
+        return;
+      }
       const wasDraft = mode === 'draft-candidate' && activePointers.size === 1;
       const wasSelect = (mode === 'select-or-orbit' || mode === 'select-or-pan') && activePointers.size === 1;
       const isTap = movedDist <= TAP_SLOP_PX && downButton === 0 && !downShift;
@@ -229,6 +261,7 @@
     }
 
     function onWheel(e) {
+      cancelLongPress();
       e.preventDefault();
       const factor = e.deltaY > 0 ? 1.1 : 0.9;
       world.zoomBy(factor);
@@ -252,10 +285,12 @@
       raycastPlaneZ: raycastPlaneZ,
       setDraftHandler: setDraftHandler,
       setSelectHandler: setSelectHandler,
+      setLongPressHandler: setLongPressHandler,
       setPanMode: setPanMode,
       isPanMode: isPanMode,
       syncCursor: () => updateCursorState(mode === 'pan'),
       dispose: function () {
+        cancelLongPress();
         dom.removeEventListener('pointerdown', onPointerDown);
         dom.removeEventListener('pointermove', onPointerMove);
         dom.removeEventListener('pointerup', onPointerUp);
