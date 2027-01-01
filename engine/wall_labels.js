@@ -328,8 +328,12 @@
       const snap = global.HashinState.getSnapshot();
       const selWall = findWallById(snap.selectedId);
       if (snap.selectedId && !selWall) {
-        global.HashinState.setSelectedId(null);
-        return;
+        const cols = (snap.doc && Array.isArray(snap.doc.columns)) ? snap.doc.columns : [];
+        const isCol = cols.some((c) => c.id === snap.selectedId);
+        if (!isCol) {
+          global.HashinState.setSelectedId(null);
+          return;
+        }
       }
       const isIsolate = snap.viewMode === 'elevation' && Boolean(selWall);
       buildSelectionOverlay(selWall, snap.selectedWallFace);
@@ -389,6 +393,7 @@
     return {
       sync: syncAll,
       applyElevation: applyElevationIfNeeded,
+      handleSelectTap: handleSelectTap,
       deleteSelectedWall: () => deleteWallById(global.HashinState.getSnapshot().selectedId),
       deleteWallById: deleteWallById,
       getSelectedWall: () => findWallById(global.HashinState.getSnapshot().selectedId),

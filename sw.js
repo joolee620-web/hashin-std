@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.3.4';
+const CACHE_NAME = 'hashin-std-v0.3.5';
 
 const CORE_ASSETS = [
   './',
@@ -16,10 +16,13 @@ const CORE_ASSETS = [
   './engine/geometry.js',
   './engine/wall_draft.js',
   './engine/wall_labels.js',
+  './engine/column_view.js',
+  './engine/column_draft.js',
   './engine/interact.js',
   './ui/input_cad.js',
   './ui/tool_rail.js',
   './ui/menu.js',
+  './ui/column_ui.js',
   './ui/shell.js',
   './dev/quick_size_test.js' // removable test script
 ];

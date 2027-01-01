@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.3.4';
+  const APP_VERSION = 'v0.3.5';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window'];
   const REF_FACES = ['inner', 'center'];
@@ -41,6 +41,23 @@
     if (typeof code !== 'string') return 0;
     const m = /^W(\d+)$/i.exec(code.trim());
     return m ? Number(m[1]) : 0;
+  }
+
+  function parseColumnCodeNumber(code) {
+    if (typeof code !== 'string') return 0;
+    const m = /^C(\d+)$/i.exec(code.trim());
+    return m ? Number(m[1]) : 0;
+  }
+
+  function nextColumnCode(columns) {
+    let maxNum = 0;
+    if (Array.isArray(columns)) {
+      for (let i = 0; i < columns.length; i += 1) {
+        const n = parseColumnCodeNumber(columns[i] && columns[i].code);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    return 'C' + (maxNum + 1);
   }
 
   function nextWallCode(walls) {
@@ -141,13 +158,23 @@
 
   function normalizeColumn(c) {
     const pos = c.pos && typeof c.pos === 'object' ? c.pos : {};
+    const x = Number.isFinite(Number(c.x)) ? Number(c.x) : toNum(pos.x, 0);
+    const y = Number.isFinite(Number(c.y)) ? Number(c.y) : toNum(pos.y, 0);
+    const widthMm = toPosNum(c.widthMm != null ? c.widthMm : c.w, 400);
+    const depthMm = toPosNum(c.depthMm != null ? c.depthMm : c.d, 400);
+    const rotDeg = Number.isFinite(Number(c.rotationDeg)) ? Number(c.rotationDeg) : toNum(c.rotZ, 0);
+    const rawCode = toStr(c.code, '').trim();
+    const snapType = (c.snapType === 'corner' || c.snapType === 'wall' || c.snapType === 'free') ? c.snapType : 'free';
     return {
       id: c.id,
-      pos: { x: toNum(pos.x, 0), y: toNum(pos.y, 0) },
-      w: toPosNum(c.w, 300),
-      d: toPosNum(c.d, 300),
+      code: /^C\d+$/i.test(rawCode) ? ('C' + Number(rawCode.slice(1))) : '',
+      x: x,
+      y: y,
+      widthMm: widthMm,
+      depthMm: depthMm,
       heightMm: toPosNum(c.heightMm, 2400),
-      rotZ: toNum(c.rotZ, 0),
+      rotationDeg: rotDeg,
+      snapType: snapType,
       zoneIds: dedupeStrings(c.zoneIds),
       dirtySync: Boolean(c.dirtySync)
     };
@@ -270,6 +297,25 @@
       }
     }
     doc.columns = dedupeById(input.columns, 'col').map(normalizeColumn);
+    const usedColCodes = new Set();
+    let maxColNum = 0;
+    for (let i = 0; i < doc.columns.length; i += 1) {
+      const n = parseColumnCodeNumber(doc.columns[i].code);
+      if (n > 0 && !usedColCodes.has('C' + n)) {
+        doc.columns[i].code = 'C' + n;
+        usedColCodes.add(doc.columns[i].code);
+        if (n > maxColNum) maxColNum = n;
+      } else {
+        doc.columns[i].code = '';
+      }
+    }
+    for (let i = 0; i < doc.columns.length; i += 1) {
+      if (!doc.columns[i].code) {
+        maxColNum += 1;
+        doc.columns[i].code = 'C' + maxColNum;
+        usedColCodes.add(doc.columns[i].code);
+      }
+    }
     doc.openings = dedupeById(input.openings, 'opn').map(normalizeOpening);
     doc.objects = dedupeById(input.objects, 'obj').map(normalizeObject);
     doc.dimensions = dedupeById(input.dimensions, 'dim').map(normalizeDimension);
@@ -288,6 +334,8 @@
     dedupeStrings,
     parseWallCodeNumber,
     nextWallCode,
+    parseColumnCodeNumber,
+    nextColumnCode,
     createEmptyDocument,
     validateDocument
   };

@@ -17,7 +17,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.3.4</span>
+          <span class="brand-ver">v0.3.5</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -91,6 +91,7 @@
 
     <input type="file" id="jsonFileInput" accept=".json,application/json" hidden>
     <div id="wallLabelLayer" class="wall-label-layer" aria-hidden="true"></div>
+    <div id="columnLabelLayer" class="column-label-layer" aria-hidden="true"></div>
     <div id="wallElevHud" class="wall-elev-hud" hidden aria-label="선택 벽 입면 제어">
       <span id="wallElevCode" class="wall-elev-code">W1</span>
       <span class="wall-elev-sep" aria-hidden="true">·</span>
@@ -102,6 +103,12 @@
       <button type="button" id="wallDeleteBtn" class="elev-action-btn danger" aria-label="선택 벽 삭제">삭제</button>
     </div>
     <div id="wallElevHint" class="wall-elev-hint" hidden>벽 선택 시 개별 입면</div>
+    <div id="colSelectHud" class="col-select-hud" hidden aria-label="선택 기둥 제어">
+      <span id="colSelCode" class="wall-elev-code">C1</span>
+      <span class="wall-elev-sep" aria-hidden="true">·</span>
+      <span id="colSelDim" class="col-sel-dim">400×400</span>
+      <button type="button" id="colDeleteBtn" class="elev-action-btn danger" aria-label="선택 기둥 삭제">삭제</button>
+    </div>
     <div id="wallDimPill" class="wall-dim-pill" hidden aria-live="polite"></div>
     <div id="wallDraftBar" class="wall-draft-bar" hidden aria-label="벽 작도 제어">
       <div class="wall-thick-wrap">
@@ -124,6 +131,30 @@
       </label>
       <button type="button" id="wallUndoBtn" class="wall-bar-btn">되돌리기</button>
       <button type="button" id="wallCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="벽 그리기 종료" title="벽 그리기 종료">×</button>
+    </div>
+    <div id="columnDraftBar" class="column-draft-bar" hidden aria-label="기둥 배치 제어">
+      <div class="col-size-wrap">
+        <button type="button" id="colSizeBtn" class="wall-bar-btn" aria-expanded="false" aria-controls="colSizePopover">400×400</button>
+        <div id="colSizePopover" class="col-size-popover" hidden aria-label="기둥 크기 선택">
+          <div class="col-size-presets">
+            <button type="button" class="col-preset-btn" data-w="300" data-d="300">300×300</button>
+            <button type="button" class="col-preset-btn active" data-w="400" data-d="400">400×400</button>
+            <button type="button" class="col-preset-btn" data-w="450" data-d="450">450×450</button>
+            <button type="button" class="col-preset-btn" data-w="600" data-d="600">600×600</button>
+          </div>
+          <div class="col-size-manual-row">
+            <label class="col-size-manual" for="colWidthInput">W
+              <input type="text" id="colWidthInput" class="cad-inline-input col-size-input" value="400" aria-label="기둥 폭 W (mm)">
+            </label>
+            <span class="col-size-x" aria-hidden="true">×</span>
+            <label class="col-size-manual" for="colDepthInput">D
+              <input type="text" id="colDepthInput" class="cad-inline-input col-size-input" value="400" aria-label="기둥 깊이 D (mm)">
+            </label>
+          </div>
+        </div>
+      </div>
+      <button type="button" id="colUndoBtn" class="wall-bar-btn">되돌리기</button>
+      <button type="button" id="colCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="기둥 배치 종료" title="기둥 배치 종료">×</button>
     </div>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
@@ -153,12 +184,15 @@
   <script src="./engine/geometry.js"></script>
   <script src="./engine/wall_draft.js"></script>
   <script src="./engine/wall_labels.js"></script>
+  <script src="./engine/column_view.js"></script>
+  <script src="./engine/column_draft.js"></script>
   <script src="./engine/interact.js"></script>
   <script src="./ui/input_cad.js"></script>
   <script src="./ui/tool_rail.js"></script>
   <script src="./ui/menu.js"></script>
+  <script src="./ui/column_ui.js"></script>
   <script src="./ui/shell.js"></script>
   <!-- Removable test script -->
-  <script src="./dev/quick_size_test.js?v=0.3.4"></script>
+  <script src="./dev/quick_size_test.js?v=0.3.5"></script>
 </body>
 </html>
