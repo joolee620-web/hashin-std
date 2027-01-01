@@ -7,7 +7,7 @@
     const dy = Number(w.p2.y) - Number(w.p1.y);
     const len = Math.hypot(dx, dy);
     if (len < 10) return null;
-    return { len, x1: Number(w.p1.x), y1: Number(w.p1.y), ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len, height: Number(w.heightMm) || 2400, thickness: Number(w.thicknessMm) || 120 };
+    return { len, x1: Number(w.p1.x), y1: Number(w.p1.y), x2: Number(w.p2.x), y2: Number(w.p2.y), ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len, height: Number(w.heightMm) || 2400, thickness: Number(w.thicknessMm) || 120 };
   }
 
   function init(ctx) {
@@ -63,6 +63,13 @@
       const b = wallLenAndBasis(wall);
       if (!wall || !b) { closeEditor(); return false; }
 
+      const computeInsets = global.HashinWallTempDims.computeWallInsets;
+      const insets = computeInsets
+        ? computeInsets(wall, b, nextDoc.walls)
+        : { leftInset: 0, rightInset: 0, clearStart: 0, clearEnd: Math.round(b.len), overallClear: Math.round(b.len) };
+      const clearStart = insets.clearStart;
+      const clearEnd = insets.clearEnd;
+
       const ops = (nextDoc.openings || []).filter((o) => o && o.wallId === wall.id)
         .sort((a, c) => (Number(a.offsetMm) || b.len * 0.5) - (Number(c.offsetMm) || b.len * 0.5));
       const opWidth = (o) => { const v = Number(o.widthMm); return Number.isFinite(v) && v > 0 ? Math.round(v) : 900; };
@@ -79,26 +86,27 @@
         const op = ops.find((o) => o.id === activeSeg.openingId);
         if (!op) { closeEditor(); return false; }
         const wMm = opWidth(op);
+        const newStart = clearStart + val;
         const idx = ops.indexOf(op);
         const maxStart = idx < ops.length - 1
           ? Math.round(opStart(ops[idx + 1]) - wMm)
-          : Math.round(b.len - wMm);
-        if (val > Math.round(b.len - wMm)) {
-          showToast('벽 길이를 초과해');
+          : Math.round(clearEnd - wMm);
+        if (newStart + wMm > clearEnd) {
+          showToast('벽 내경을 초과해');
           return false;
         }
-        if (val > maxStart) {
+        if (newStart > maxStart) {
           showToast('인접 개구부와 겹쳐');
           return false;
         }
-        op.offsetMm = Math.round(val + wMm * 0.5);
+        op.offsetMm = Math.round(clearStart + val + wMm * 0.5);
       } else if (k === 'right') {
         const op = ops.find((o) => o.id === activeSeg.openingId);
         if (!op) { closeEditor(); return false; }
         const wMm = opWidth(op);
-        const newStart = Math.round(b.len - val - wMm);
-        if (newStart < 0) {
-          showToast('벽 길이를 초과해');
+        const newStart = Math.round(clearEnd - val - wMm);
+        if (newStart < clearStart) {
+          showToast('벽 내경을 초과해');
           return false;
         }
         const idx = ops.indexOf(op);
@@ -109,7 +117,7 @@
             return false;
           }
         }
-        op.offsetMm = Math.round(b.len - val - wMm * 0.5);
+        op.offsetMm = Math.round(clearEnd - val - wMm * 0.5);
       } else if (k === 'gap') {
         const prev = ops.find((o) => o.id === activeSeg.prevOpeningId);
         const nxt = ops.find((o) => o.id === activeSeg.openingId);
@@ -117,8 +125,8 @@
         const prevEnd = Math.round(opEnd(prev));
         const nxtW = opWidth(nxt);
         const newStart = prevEnd + val;
-        if (newStart + nxtW > Math.round(b.len)) {
-          showToast('벽 길이를 초과해');
+        if (newStart + nxtW > clearEnd) {
+          showToast('벽 내경을 초과해');
           return false;
         }
         nxt.offsetMm = Math.round(prevEnd + val + nxtW * 0.5);
@@ -133,10 +141,10 @@
         const newStart = Math.round(center - val * 0.5);
         const newEnd = Math.round(center + val * 0.5);
         const idx = ops.indexOf(op);
-        const minStart = idx > 0 ? Math.round(opEnd(ops[idx - 1])) : 0;
-        const maxEnd = idx < ops.length - 1 ? Math.round(opStart(ops[idx + 1])) : Math.round(b.len);
-        if (newStart < 0 || newEnd > Math.round(b.len)) {
-          showToast('벽 길이를 초과해');
+        const minStart = idx > 0 ? Math.round(opEnd(ops[idx - 1])) : clearStart;
+        const maxEnd = idx < ops.length - 1 ? Math.round(opStart(ops[idx + 1])) : clearEnd;
+        if (newStart < clearStart || newEnd > clearEnd) {
+          showToast('벽 내경을 초과해');
           return false;
         }
         if (newStart < minStart || newEnd > maxEnd) {

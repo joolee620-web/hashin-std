@@ -23,6 +23,52 @@
     };
   }
 
+  function ptToSegDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-6) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function computeWallInsets(wall, b, walls) {
+    const tol = Math.max(80, b.thickness * 0.65);
+    const list = Array.isArray(walls) ? walls : [];
+    let leftInset = 0;
+    let rightInset = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const w = list[i];
+      if (!w || w.id === wall.id || !w.p1 || !w.p2) continue;
+      const wx = Number(w.p2.x) - Number(w.p1.x);
+      const wy = Number(w.p2.y) - Number(w.p1.y);
+      const wlen = Math.hypot(wx, wy);
+      if (wlen < 10) continue;
+      const dot = Math.abs(b.ux * (wx / wlen) + b.uy * (wy / wlen));
+      // Skip parallel/colinear continuation walls (e.g. W7 -> W8)
+      if (dot > 0.85) continue;
+      const sinT = Math.max(0.25, Math.sqrt(Math.max(0, 1 - dot * dot)));
+      const wt = Math.max(10, Number(w.thicknessMm) || 120);
+      const inset = (wt * 0.5) / sinT;
+      const d1 = ptToSegDist(b.x1, b.y1, Number(w.p1.x), Number(w.p1.y), Number(w.p2.x), Number(w.p2.y));
+      if (d1 <= tol && inset > leftInset) leftInset = inset;
+      const d2 = ptToSegDist(b.x2, b.y2, Number(w.p1.x), Number(w.p1.y), Number(w.p2.x), Number(w.p2.y));
+      if (d2 <= tol && inset > rightInset) rightInset = inset;
+    }
+    leftInset = Math.round(leftInset);
+    rightInset = Math.round(rightInset);
+    const maxSum = Math.max(0, Math.round(b.len - 100));
+    if (leftInset + rightInset > maxSum) {
+      const ratio = maxSum / (leftInset + rightInset);
+      leftInset = Math.round(leftInset * ratio);
+      rightInset = Math.round(rightInset * ratio);
+    }
+    const clearStart = leftInset;
+    const clearEnd = Math.round(b.len - rightInset);
+    const overallClear = Math.max(0, clearEnd - clearStart);
+    return { leftInset, rightInset, clearStart, clearEnd, overallClear };
+  }
+
   function createWallTempDims(world, opts) {
     const THREE = global.THREE;
     const onPillClick = (opts && opts.onPillClick) || function () {};
@@ -64,6 +110,15 @@
       };
     }
 
+    function cameraFaceSign(b) {
+      const cam = world.getActiveCamera && world.getActiveCamera();
+      if (!cam || !cam.position) return 1;
+      const midX = (b.x1 + b.x2) * 0.5;
+      const midY = (b.y1 + b.y2) * 0.5;
+      const dot = b.nx * (cam.position.x - midX) + b.ny * (cam.position.y - midY);
+      return dot >= 0 ? 1 : -1;
+    }
+
     function clear() {
       lastSegments = [];
       if (svgEl) svgEl.innerHTML = '';
@@ -78,11 +133,29 @@
       const segs = [];
       const wCode = wall.code || 'W?';
       const isPlan = viewMode === 'plan';
-      const out1 = isPlan ? -(b.thickness * 0.5 + 320) : (b.thickness * 0.5 + 140);
-      const out2 = isPlan ? -(b.thickness * 0.5 + 620) : (b.thickness * 0.5 + 140);
-      const zChain = isPlan ? b.height + 10 : Math.min(b.height + 180, b.height + 180);
-      const zTotal = isPlan ? b.height + 10 : (b.height + 460);
-      const zRef = isPlan ? b.height : b.height;
+      const insets = computeWallInsets(wall, b, doc.walls);
+      const hasInset = insets.leftInset > 0 || insets.rightInset > 0;
+      const camSign = isPlan ? -1 : cameraFaceSign(b);
+      const faceOff = camSign * (b.thickness * 0.5 + 12);
+      const outChain = isPlan ? -(b.thickness * 0.5 + 320) : faceOff;
+      const outTotal = isPlan ? -(b.thickness * 0.5 + 620) : faceOff;
+      const zChain = isPlan ? b.height + 10 : Math.min(Math.round(b.height * 0.48), 1150);
+      const zTotal = isPlan ? b.height + 10 : (b.height + 280);
+      const extUp = isPlan ? 0 : 140;
+      const extDn = isPlan ? 0 : 140;
+      const zRefTotal = isPlan ? b.height : b.height;
+      const extRefTotal = isPlan ? -(b.thickness * 0.5) : faceOff;
+
+      const meta = {
+        leftInset: insets.leftInset,
+        rightInset: insets.rightInset,
+        clearStart: insets.clearStart,
+        clearEnd: insets.clearEnd,
+        overallClear: insets.overallClear,
+        camSign,
+        faceOff,
+        zChain
+      };
 
       const ops = (Array.isArray(doc.openings) ? doc.openings : [])
         .filter((o) => o && o.wallId === wall.id && !isHidden(o.id))
@@ -98,23 +171,30 @@
         })
         .sort((a, c) => a.start - c.start);
 
-      // Total wall length line
-      segs.push({
+      // Overall clear/total line above wall top (or outer band in Plan)
+      segs.push(Object.assign({
         key: 'total_' + wall.id,
         kind: 'total',
         editable: false,
-        label: '전체 ' + fmtMm(b.len),
-        value: Math.round(b.len),
-        p1: worldAt(b, 0, zTotal, out2),
-        p2: worldAt(b, b.len, zTotal, out2),
-        e1: worldAt(b, 0, zRef, isPlan ? -(b.thickness * 0.5) : 0),
-        e2: worldAt(b, b.len, zRef, isPlan ? -(b.thickness * 0.5) : 0)
-      });
+        label: (hasInset ? '내경 ' : '전체 ') + fmtMm(insets.overallClear),
+        value: insets.overallClear,
+        p1: worldAt(b, insets.clearStart, zTotal, outTotal),
+        p2: worldAt(b, insets.clearEnd, zTotal, outTotal),
+        e1: worldAt(b, insets.clearStart, zRefTotal, extRefTotal),
+        e2: worldAt(b, insets.clearEnd, zRefTotal, extRefTotal)
+      }, meta));
 
       if (ops.length > 0) {
         const first = ops[0];
-        // Left gap before first opening
-        segs.push({
+        const leftClear = Math.max(0, Math.round(first.start - insets.clearStart));
+        const chainExt = (s) => isPlan
+          ? worldAt(b, s, b.height, -(b.thickness * 0.5))
+          : worldAt(b, s, zChain - extDn, outChain);
+        const chainExtTop = (s) => isPlan
+          ? null
+          : worldAt(b, s, zChain + extUp, outChain);
+
+        segs.push(Object.assign({
           key: 'left_' + first.id,
           kind: 'left',
           editable: true,
@@ -122,18 +202,20 @@
           wallCode: wCode,
           openingId: first.id,
           openingCode: first.code,
-          title: wCode + ' · 좌여유 (' + first.code + ')',
-          label: fmtMm(first.start),
-          value: Math.round(first.start),
-          p1: worldAt(b, 0, zChain, out1),
-          p2: worldAt(b, first.start, zChain, out1),
-          e1: worldAt(b, 0, zRef, isPlan ? -(b.thickness * 0.5) : 0),
-          e2: worldAt(b, first.start, zRef, isPlan ? -(b.thickness * 0.5) : 0)
-        });
+          title: wCode + ' · 좌여유 (' + first.code + (hasInset ? ', 내경' : '') + ')',
+          label: fmtMm(leftClear),
+          value: leftClear,
+          p1: worldAt(b, insets.clearStart, zChain, outChain),
+          p2: worldAt(b, first.start, zChain, outChain),
+          e1: chainExt(insets.clearStart),
+          e2: chainExt(first.start),
+          et1: chainExtTop(insets.clearStart),
+          et2: chainExtTop(first.start)
+        }, meta));
 
         for (let i = 0; i < ops.length; i += 1) {
           const op = ops[i];
-          segs.push({
+          segs.push(Object.assign({
             key: 'width_' + op.id,
             kind: 'width',
             editable: true,
@@ -144,16 +226,18 @@
             title: wCode + ' · ' + op.code + ' 폭',
             label: fmtMm(op.width),
             value: Math.round(op.width),
-            p1: worldAt(b, op.start, zChain, out1),
-            p2: worldAt(b, op.end, zChain, out1),
-            e1: worldAt(b, op.start, zRef, isPlan ? -(b.thickness * 0.5) : 0),
-            e2: worldAt(b, op.end, zRef, isPlan ? -(b.thickness * 0.5) : 0)
-          });
+            p1: worldAt(b, op.start, zChain, outChain),
+            p2: worldAt(b, op.end, zChain, outChain),
+            e1: chainExt(op.start),
+            e2: chainExt(op.end),
+            et1: chainExtTop(op.start),
+            et2: chainExtTop(op.end)
+          }, meta));
 
           if (i < ops.length - 1) {
             const nxt = ops[i + 1];
             const gap = Math.max(0, Math.round(nxt.start - op.end));
-            segs.push({
+            segs.push(Object.assign({
               key: 'gap_' + op.id + '_' + nxt.id,
               kind: 'gap',
               editable: true,
@@ -165,17 +249,19 @@
               title: wCode + ' · 사이간격 (' + op.code + '→' + nxt.code + ')',
               label: fmtMm(gap),
               value: gap,
-              p1: worldAt(b, op.end, zChain, out1),
-              p2: worldAt(b, nxt.start, zChain, out1),
-              e1: worldAt(b, op.end, zRef, isPlan ? -(b.thickness * 0.5) : 0),
-              e2: worldAt(b, nxt.start, zRef, isPlan ? -(b.thickness * 0.5) : 0)
-            });
+              p1: worldAt(b, op.end, zChain, outChain),
+              p2: worldAt(b, nxt.start, zChain, outChain),
+              e1: chainExt(op.end),
+              e2: chainExt(nxt.start),
+              et1: chainExtTop(op.end),
+              et2: chainExtTop(nxt.start)
+            }, meta));
           }
         }
 
         const last = ops[ops.length - 1];
-        const rightGap = Math.max(0, Math.round(b.len - last.end));
-        segs.push({
+        const rightClear = Math.max(0, Math.round(insets.clearEnd - last.end));
+        segs.push(Object.assign({
           key: 'right_' + last.id,
           kind: 'right',
           editable: true,
@@ -183,14 +269,16 @@
           wallCode: wCode,
           openingId: last.id,
           openingCode: last.code,
-          title: wCode + ' · 우여유 (' + last.code + ')',
-          label: fmtMm(rightGap),
-          value: rightGap,
-          p1: worldAt(b, last.end, zChain, out1),
-          p2: worldAt(b, b.len, zChain, out1),
-          e1: worldAt(b, last.end, zRef, isPlan ? -(b.thickness * 0.5) : 0),
-          e2: worldAt(b, b.len, zRef, isPlan ? -(b.thickness * 0.5) : 0)
-        });
+          title: wCode + ' · 우여유 (' + last.code + (hasInset ? ', 내경' : '') + ')',
+          label: fmtMm(rightClear),
+          value: rightClear,
+          p1: worldAt(b, last.end, zChain, outChain),
+          p2: worldAt(b, insets.clearEnd, zChain, outChain),
+          e1: chainExt(last.end),
+          e2: chainExt(insets.clearEnd),
+          et1: chainExtTop(last.end),
+          et2: chainExtTop(insets.clearEnd)
+        }, meta));
       }
 
       // Wall-hosted MEP markers
@@ -201,8 +289,8 @@
         const off = Math.max(0, Math.min(b.len, Math.round(Number(m.wallOffsetMm) || 0)));
         const ez = Math.max(0, Math.round(Number(m.elevZ) || 0));
         const zMep = isPlan ? b.height + 10 : Math.min(b.height, ez + (Number(m.heightMm) || 120) * 0.5);
-        const outMep = isPlan ? (b.thickness * 0.5 + 360 + i * 240) : (b.thickness * 0.5 + 140);
-        segs.push({
+        const outMep = isPlan ? (b.thickness * 0.5 + 360 + i * 240) : faceOff;
+        segs.push(Object.assign({
           key: 'mepoff_' + m.id,
           kind: 'mepOffset',
           editable: true,
@@ -215,11 +303,11 @@
           value: off,
           p1: worldAt(b, 0, zMep, outMep),
           p2: worldAt(b, off, zMep, outMep),
-          e1: worldAt(b, 0, zMep, 0),
-          e2: worldAt(b, off, zMep, 0)
-        });
+          e1: worldAt(b, 0, zMep, isPlan ? 0 : faceOff),
+          e2: worldAt(b, off, zMep, isPlan ? 0 : faceOff)
+        }, meta));
         if (!isPlan) {
-          segs.push({
+          segs.push(Object.assign({
             key: 'mepz_' + m.id,
             kind: 'mepZ',
             editable: true,
@@ -234,7 +322,7 @@
             p2: worldAt(b, off, ez, outMep),
             e1: null,
             e2: null
-          });
+          }, meta));
         }
       }
 
@@ -275,6 +363,7 @@
       lastSegments = segs;
       svgEl.innerHTML = '';
       const activeKeys = new Set();
+      const chainPills = [];
 
       for (let i = 0; i < segs.length; i += 1) {
         const s = segs[i];
@@ -288,20 +377,22 @@
         const lineCls = s.kind === 'total' ? 'temp-dim-line total' : (isMep ? 'temp-dim-line mep' : 'temp-dim-line');
         svgEl.appendChild(makeSvgLine(a.x, a.y, c.x, c.y, lineCls));
 
-        // Extension ticks
+        // Extension lines along wall face / door jambs
         if (s.e1 && s.e2) {
           const ea = projectPt(s.e1.x, s.e1.y, s.e1.z);
           const ec = projectPt(s.e2.x, s.e2.y, s.e2.z);
-          svgEl.appendChild(makeSvgLine(ea.x, ea.y, a.x, a.y, 'temp-dim-ext'));
-          svgEl.appendChild(makeSvgLine(ec.x, ec.y, c.x, c.y, 'temp-dim-ext'));
+          const ea2 = s.et1 ? projectPt(s.et1.x, s.et1.y, s.et1.z) : a;
+          const ec2 = s.et2 ? projectPt(s.et2.x, s.et2.y, s.et2.z) : c;
+          svgEl.appendChild(makeSvgLine(ea.x, ea.y, ea2.x, ea2.y, 'temp-dim-ext'));
+          svgEl.appendChild(makeSvgLine(ec.x, ec.y, ec2.x, ec2.y, 'temp-dim-ext'));
         }
         // Small perpendicular end ticks
         const dx = c.x - a.x;
         const dy = c.y - a.y;
         const dlen = Math.hypot(dx, dy);
         if (dlen > 4) {
-          const nx = (-dy / dlen) * 5;
-          const ny = (dx / dlen) * 5;
+          const nx = (-dy / dlen) * 6;
+          const ny = (dx / dlen) * 6;
           svgEl.appendChild(makeSvgLine(a.x - nx, a.y - ny, a.x + nx, a.y + ny, 'temp-dim-tick'));
           svgEl.appendChild(makeSvgLine(c.x - nx, c.y - ny, c.x + nx, c.y + ny, 'temp-dim-tick'));
         }
@@ -327,11 +418,30 @@
         el.dataset.tempKind = s.kind;
         el.dataset.tempKey = s.key;
         el.dataset.tempValue = String(s.value);
-        el.className = 'temp-dim-pill' + (s.editable ? ' editable' : ' total') + (isMep ? ' mep' : '');
+        const isNarrow = !isMep && s.kind !== 'total' && dlen < 42;
+        el.className = 'temp-dim-pill' + (s.editable ? ' editable' : ' total') + (isMep ? ' mep' : '') + (isNarrow ? ' compact' : '');
         el.textContent = s.label;
         el.style.left = Math.round(mx) + 'px';
         el.style.top = Math.round(my) + 'px';
         el.hidden = false;
+
+        if (!isMep && s.kind !== 'total') {
+          chainPills.push({ el, mx, my });
+        }
+      }
+
+      // Prevent adjacent chain pills from overlapping on narrow 390px viewports
+      chainPills.sort((u, v) => u.mx - v.mx);
+      for (let i = 1; i < chainPills.length; i += 1) {
+        const prev = chainPills[i - 1];
+        const cur = chainPills[i];
+        if (Math.abs(cur.mx - prev.mx) < 42 && Math.abs(cur.my - prev.my) < 18) {
+          const shift = (prev._stagger === -1) ? 1 : -1;
+          cur._stagger = shift;
+          cur.my += shift * 22;
+          cur.el.classList.add('compact');
+          cur.el.style.top = Math.round(cur.my) + 'px';
+        }
       }
 
       pillPool.forEach((el, k) => {
@@ -346,8 +456,8 @@
       world.onAfterRender(sync);
     }
 
-    return { sync, clear, getSegments: () => lastSegments.slice() };
+    return { sync, clear, getSegments: () => lastSegments.slice(), computeWallInsets };
   }
 
-  global.HashinWallTempDims = { createWallTempDims };
+  global.HashinWallTempDims = { createWallTempDims, computeWallInsets };
 })(window);
