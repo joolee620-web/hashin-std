@@ -15,6 +15,32 @@
     return { x1, y1, x2, y2, ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len, len };
   }
 
+  function computeCentroid(walls) {
+    const seen = new Set();
+    let sx = 0, sy = 0, cnt = 0;
+    const list = Array.isArray(walls) ? walls : [];
+    for (let i = 0; i < list.length; i += 1) {
+      const w = list[i];
+      if (!w) continue;
+      [w.p1, w.p2].forEach((pt) => {
+        if (!pt) return;
+        const x = Number(pt.x) || 0, y = Number(pt.y) || 0;
+        const key = Math.round(x / 5) + ':' + Math.round(y / 5);
+        if (!seen.has(key)) { seen.add(key); sx += x; sy += y; cnt += 1; }
+      });
+    }
+    return cnt > 0 ? { x: sx / cnt, y: sy / cnt } : { x: 0, y: 0 };
+  }
+
+  function getOutwardNormal(w, centroid) {
+    const b = wallBasis(w);
+    const mx = (b.x1 + b.x2) * 0.5, my = (b.y1 + b.y2) * 0.5;
+    const c = centroid || { x: 0, y: 0 };
+    const dPos = Math.hypot(mx + b.nx * 100 - c.x, my + b.ny * 100 - c.y);
+    const dNeg = Math.hypot(mx - b.nx * 100 - c.x, my - b.ny * 100 - c.y);
+    return dPos >= dNeg ? { nx: b.nx, ny: b.ny } : { nx: -b.nx, ny: -b.ny };
+  }
+
   function createAutoDimensions(world, labelLayer) {
     const THREE = global.THREE;
     const group = new THREE.Group();
@@ -56,7 +82,7 @@
       else offDir.set(0, 0, 1);
 
       // Extension lines slightly past dim line
-      const extTail = offDir.clone().multiplyScalar(55);
+      const extTail = offDir.clone().multiplyScalar(40);
       addLine([
         new THREE.Vector3(a.x, a.y, a.z), a2.clone().add(extTail),
         new THREE.Vector3(b.x, b.y, b.z), b2.clone().add(extTail)
@@ -66,7 +92,7 @@
       addLine([a2, b2], lineMat, 60);
 
       // Crisp 45-degree CAD end ticks
-      const tk = dir.clone().add(offDir).normalize().multiplyScalar(60);
+      const tk = dir.clone().add(offDir).normalize().multiplyScalar(48);
       addLine([
         a2.clone().sub(tk), a2.clone().add(tk),
         b2.clone().sub(tk), b2.clone().add(tk)
@@ -83,14 +109,16 @@
 
     function buildPlanDims(doc) {
       const walls = Array.isArray(doc.walls) ? doc.walls : [];
+      const centroid = computeCentroid(walls);
       for (let i = 0; i < walls.length; i += 1) {
         const w = walls[i];
         const b = wallBasis(w);
         if (b.len < 20) continue;
+        const out = getOutwardNormal(w, centroid);
         const thick = Math.max(60, Number(w.thicknessMm) || 120);
         const h = Math.max(300, Number(w.heightMm) || 2400);
-        const dist = thick * 0.5 + 390;
-        const off = new THREE.Vector3(b.nx * dist, b.ny * dist, 0);
+        const dist = thick * 0.5 + 240;
+        const off = new THREE.Vector3(out.nx * dist, out.ny * dist, 0);
         addDim3D(
           { x: b.x1, y: b.y1, z: h + 16 },
           { x: b.x2, y: b.y2, z: h + 16 },
@@ -211,5 +239,5 @@
     };
   }
 
-  global.HashinDimAuto = { createAutoDimensions };
+  global.HashinDimAuto = { createAutoDimensions, computeCentroid, getOutwardNormal };
 })(window);

@@ -189,11 +189,15 @@
         el.dataset.wallCode = label;
         el.classList.toggle('selected', isSel);
 
-        // Offset slightly away from the centerline on the opposite side of the viewing arrow
-        const sideSign = (isSel && snap.selectedWallFace === 'front') ? -1 : 1;
+        // Place W badges strictly INSIDE the room (opposite outward auto-dimension normal)
         const offsetMm = b.thickness * 0.5 + 170;
-        const px = b.mx + b.nx * offsetMm * sideSign;
-        const py = b.my + b.ny * offsetMm * sideSign;
+        let inNx = -b.nx, inNy = -b.ny;
+        if (global.HashinDimAuto && global.HashinDimAuto.getOutwardNormal) {
+          const out = global.HashinDimAuto.getOutwardNormal(w, global.HashinDimAuto.computeCentroid(walls));
+          inNx = -out.nx; inNy = -out.ny;
+        }
+        const px = b.mx + inNx * offsetMm;
+        const py = b.my + inNy * offsetMm;
         const sc = projectPoint(px, py, b.height + 10);
         const visible = sc.z >= -1 && sc.z <= 1 && sc.x >= -40 && sc.x <= global.innerWidth + 40 && sc.y >= -40 && sc.y <= global.innerHeight + 40;
         el.hidden = !visible;

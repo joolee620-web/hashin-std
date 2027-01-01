@@ -24,7 +24,7 @@
       ? global.HashinStorage.loadDimsVisible()
       : true;
     const badgePool = new Map();
-    const segmentMeta = []; // { id, a, b, mid }
+    const segmentMeta = []; // { id, code, a, b, len, mid }
 
     function isActive() {
       const s = global.HashinState.getSnapshot();
@@ -50,38 +50,48 @@
         const p1 = w.p1 || { x: 0, y: 0 }, p2 = w.p2 || { x: 0, y: 0 };
         const x1 = Number(p1.x) || 0, y1 = Number(p1.y) || 0;
         const x2 = Number(p2.x) || 0, y2 = Number(p2.y) || 0;
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / len, ny = dx / len;
+        const ht = Math.max(60, Number(w.thicknessMm) || 120) * 0.5;
         const h = Math.max(300, Number(w.heightMm) || 2400);
-        pts.push({ x: x1, y: y1, z: 0 }, { x: x2, y: y2, z: 0 });
-        pts.push({ x: x1, y: y1, z: h }, { x: x2, y: y2, z: h });
-        pts.push({ x: (x1 + x2) * 0.5, y: (y1 + y2) * 0.5, z: 0 });
+        // Centerline endpoints & inner/outer corner vertices
+        pts.push({ x: x1, y: y1, z: 0, kind: 'corner', label: '코너' });
+        pts.push({ x: x2, y: y2, z: 0, kind: 'corner', label: '코너' });
+        pts.push({ x: x1 + nx * ht, y: y1 + ny * ht, z: 0, kind: 'corner', label: '코너' });
+        pts.push({ x: x1 - nx * ht, y: y1 - ny * ht, z: 0, kind: 'corner', label: '코너' });
+        pts.push({ x: x2 + nx * ht, y: y2 + ny * ht, z: 0, kind: 'corner', label: '코너' });
+        pts.push({ x: x2 - nx * ht, y: y2 - ny * ht, z: 0, kind: 'corner', label: '코너' });
+        pts.push({ x: x1, y: y1, z: h, kind: 'corner', label: '코너' });
+        pts.push({ x: x2, y: y2, z: h, kind: 'corner', label: '코너' });
+        // Midpoint
+        pts.push({ x: (x1 + x2) * 0.5, y: (y1 + y2) * 0.5, z: 0, kind: 'mid', label: '중간' });
       });
       (doc.columns || []).forEach((c) => {
         const cx = Number(c.x) || 0, cy = Number(c.y) || 0;
         const hw = (Number(c.widthMm) || 400) * 0.5, hd = (Number(c.depthMm) || 400) * 0.5;
         const a = ((Number(c.rotationDeg) || 0) * Math.PI) / 180;
         const ca = Math.cos(a), sa = Math.sin(a);
-        pts.push({ x: cx, y: cy, z: 0 });
+        pts.push({ x: cx, y: cy, z: 0, kind: 'corner', label: '기둥' });
         [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].forEach(([lx, ly]) => {
-          pts.push({ x: cx + lx * ca - ly * sa, y: cy + lx * sa + ly * ca, z: 0 });
+          pts.push({ x: cx + lx * ca - ly * sa, y: cy + lx * sa + ly * ca, z: 0, kind: 'corner', label: '기둥' });
         });
       });
       (doc.beams || []).forEach((b) => {
         const s = b.start || { x: 0, y: 0 }, e = b.end || { x: 0, y: 0 };
         const z = Number(b.ceilingMm) || 2400;
-        pts.push({ x: Number(s.x) || 0, y: Number(s.y) || 0, z }, { x: Number(e.x) || 0, y: Number(e.y) || 0, z });
+        pts.push({ x: Number(s.x) || 0, y: Number(s.y) || 0, z, kind: 'corner', label: '보' });
+        pts.push({ x: Number(e.x) || 0, y: Number(e.y) || 0, z, kind: 'corner', label: '보' });
       });
       (doc.openings || []).forEach((o) => {
         const w = walls.find((x) => x.id === o.wallId);
-        if (!w) return;
-        const b = global.HashinOpeningView ? global.HashinOpeningView.getWallBasis(w) : null;
-        if (!b) return;
-        const ow = Number(o.widthMm) || 900;
-        const off = Number(o.offsetMm) || 0;
-        const z0 = Math.max(0, Number(o.sillMm) || 0);
-        const z1 = z0 + (Number(o.heightMm) || 2100);
+        if (!w || !global.HashinOpeningView) return;
+        const b = global.HashinOpeningView.getWallBasis(w);
+        const ow = Number(o.widthMm) || 900, off = Number(o.offsetMm) || 0;
+        const z0 = Math.max(0, Number(o.sillMm) || 0), z1 = z0 + (Number(o.heightMm) || 2100);
         [off - ow * 0.5, off + ow * 0.5].forEach((sOff) => {
-          pts.push({ x: b.p1.x + b.ux * sOff, y: b.p1.y + b.uy * sOff, z: z0 });
-          pts.push({ x: b.p1.x + b.ux * sOff, y: b.p1.y + b.uy * sOff, z: z1 });
+          pts.push({ x: b.p1.x + b.ux * sOff, y: b.p1.y + b.uy * sOff, z: z0, kind: 'jamb', label: '문틀' });
+          pts.push({ x: b.p1.x + b.ux * sOff, y: b.p1.y + b.uy * sOff, z: z1, kind: 'jamb', label: '문틀' });
         });
       });
       return pts;
@@ -93,48 +103,73 @@
       return { x: (v.x * 0.5 + 0.5) * rect.width + rect.left, y: (-v.y * 0.5 + 0.5) * rect.height + rect.top, z: v.z };
     }
 
-    function snapPointer(clientX, clientY) {
+    function snapPointer(clientX, clientY, isTouch) {
       const pts = collectSnapPoints();
+      const radiusPx = isTouch ? 32 : 22;
       let best = null;
-      let bestPx = 24;
+      let bestPx = radiusPx;
       for (let i = 0; i < pts.length; i += 1) {
         const sc = project(pts[i]);
         if (sc.z < -1 || sc.z > 1) continue;
         const d = Math.hypot(clientX - sc.x, clientY - sc.y);
-        if (d < bestPx) { bestPx = d; best = { x: Math.round(pts[i].x), y: Math.round(pts[i].y), z: Math.round(pts[i].z), snapped: true }; }
+        if (d < bestPx) {
+          bestPx = d;
+          best = { x: Math.round(pts[i].x), y: Math.round(pts[i].y), z: Math.round(pts[i].z), snapped: true, kind: pts[i].kind, snapLabel: pts[i].label };
+        }
       }
       if (best) return best;
-      const fh = interact.raycastFloorMm(clientX, clientY);
-      return fh ? { x: Math.round(fh.x), y: Math.round(fh.y), z: 0, snapped: false } : null;
+      const fh = interact && interact.raycastFloorMm ? interact.raycastFloorMm(clientX, clientY) : null;
+      return fh ? { x: Math.round(fh.x), y: Math.round(fh.y), z: 0, snapped: false, kind: 'free', snapLabel: '' } : null;
+    }
+
+    function addSnapMarker(pt, color) {
+      const z = pt.z + 24;
+      const mat = new THREE.LineBasicMaterial({ color, depthTest: false });
+      const r = pt.snapped ? 58 : 34;
+      let geo;
+      if (pt.kind === 'corner') {
+        // Crisp square marker for corner / endpoint
+        const sq = [[-r, -r], [r, -r], [r, -r], [r, r], [r, r], [-r, r], [-r, r], [-r, -r]];
+        geo = new THREE.BufferGeometry().setFromPoints(sq.map(([dx, dy]) => new THREE.Vector3(pt.x + dx, pt.y + dy, z)));
+      } else if (pt.kind === 'mid') {
+        // Diamond marker for midpoint
+        const dm = [[0, -r], [r, 0], [r, 0], [0, r], [0, r], [-r, 0], [-r, 0], [0, -r]];
+        geo = new THREE.BufferGeometry().setFromPoints(dm.map(([dx, dy]) => new THREE.Vector3(pt.x + dx, pt.y + dy, z)));
+      } else {
+        // Circle marker for jamb / free point
+        const segs = 12, arr = [];
+        for (let i = 0; i < segs; i += 1) {
+          const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+          arr.push(new THREE.Vector3(pt.x + Math.cos(a0) * r, pt.y + Math.sin(a0) * r, z));
+          arr.push(new THREE.Vector3(pt.x + Math.cos(a1) * r, pt.y + Math.sin(a1) * r, z));
+        }
+        geo = new THREE.BufferGeometry().setFromPoints(arr);
+      }
+      const marker = new THREE.LineSegments(geo, mat);
+      marker.renderOrder = 86;
+      previewGroup.add(marker);
     }
 
     function renderPreview(curPt) {
       clearGroup(previewGroup);
       if (!curPt) { onLiveChange(startPt ? '끝점 탭' : '시작점 탭'); return; }
-      const dotMat = new THREE.MeshBasicMaterial({ color: curPt.snapped ? 0x38bdf8 : 0xe2e8f0, depthTest: false });
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(curPt.snapped ? 42 : 28, 12, 12), dotMat);
-      dot.position.set(curPt.x, curPt.y, curPt.z + 18);
-      dot.renderOrder = 85;
-      previewGroup.add(dot);
+      const snapTag = curPt.snapped && curPt.snapLabel ? ('스냅: ' + curPt.snapLabel) : '';
+      addSnapMarker(curPt, curPt.snapped ? 0x38bdf8 : 0xe2e8f0);
 
       if (startPt) {
-        const sd = new THREE.Mesh(new THREE.SphereGeometry(38, 12, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false }));
-        sd.position.set(startPt.x, startPt.y, startPt.z + 18);
-        sd.renderOrder = 85;
-        previewGroup.add(sd);
-
+        addSnapMarker(startPt, 0x38bdf8);
         const geo = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(startPt.x, startPt.y, startPt.z + 18),
-          new THREE.Vector3(curPt.x, curPt.y, curPt.z + 18)
+          new THREE.Vector3(startPt.x, startPt.y, startPt.z + 20),
+          new THREE.Vector3(curPt.x, curPt.y, curPt.z + 20)
         ]);
         const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 90, gapSize: 55, depthTest: false }));
         line.computeLineDistances();
         line.renderOrder = 84;
         previewGroup.add(line);
         const dist = Math.hypot(curPt.x - startPt.x, curPt.y - startPt.y, curPt.z - startPt.z);
-        onLiveChange(fmtMm(dist) + ' mm');
+        onLiveChange((snapTag ? snapTag + ' · ' : '') + fmtMm(dist) + ' mm');
       } else {
-        onLiveChange(curPt.snapped ? '스냅 준비 · 시작점 탭' : '시작점 탭');
+        onLiveChange(snapTag ? (snapTag + ' · 시작점 탭') : '시작점 탭');
       }
       world.scheduleRender();
     }
@@ -201,7 +236,8 @@
         if (len < 1) continue;
         dir.normalize();
         const isSel = snap.selectedId === dm.id;
-        const mat = new THREE.LineBasicMaterial({ color: isSel ? 0x38bdf8 : 0xf8fafc, transparent: true, opacity: isSel ? 1 : 0.9, depthTest: false });
+        // Distinct subtle cyan accent for manual dimensions vs monochrome auto dims
+        const mat = new THREE.LineBasicMaterial({ color: isSel ? 0x7dd3fc : 0x38bdf8, transparent: true, opacity: isSel ? 1 : 0.88, depthTest: false });
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), mat);
         line.renderOrder = isSel ? 82 : 68;
         dimGroup.add(line);
@@ -220,16 +256,14 @@
 
     function hitTestDim(clientX, clientY) {
       if (!visiblePref) return null;
-      let bestId = null;
-      let bestD = 18;
+      let bestId = null, bestD = 20;
       for (let i = 0; i < segmentMeta.length; i += 1) {
         const m = segmentMeta[i];
         const pa = project(m.a), pb = project(m.b);
         const dx = pb.x - pa.x, dy = pb.y - pa.y;
         const l2 = dx * dx + dy * dy;
         const t = l2 > 0 ? Math.max(0, Math.min(1, ((clientX - pa.x) * dx + (clientY - pa.y) * dy) / l2)) : 0;
-        const px = pa.x + t * dx, py = pa.y + t * dy;
-        const d = Math.hypot(clientX - px, clientY - py);
+        const d = Math.hypot(clientX - (pa.x + t * dx), clientY - (pa.y + t * dy));
         if (d < bestD) { bestD = d; bestId = m.id; }
       }
       return bestId;
@@ -257,17 +291,18 @@
 
     function handleHover(cx, cy) {
       if (!isActive()) return;
-      renderPreview(snapPointer(cx, cy));
+      renderPreview(snapPointer(cx, cy, false));
     }
 
     function handleTap(cx, cy) {
       if (!isActive()) return false;
-      const pt = snapPointer(cx, cy);
+      // Always compute fresh magnetic screen-space snap (touch-generous 32px radius) with no reliance on prior hover
+      const pt = snapPointer(cx, cy, true);
       if (!pt) { showToast('도면 위 점을 탭하세요'); return false; }
       if (!startPt) {
         startPt = pt;
         renderPreview(pt);
-        showToast('끝점을 탭하세요');
+        showToast(pt.snapped ? ('스냅(' + pt.snapLabel + ') · 끝점을 탭하세요') : '끝점을 탭하세요');
         return true;
       }
       return commitPair(startPt, pt);
@@ -280,7 +315,7 @@
     global.addEventListener('keydown', onKey);
 
     return {
-      isActive, sync, clearPreview, handleHover, handleTap, hitTestDim, findById, commitPair,
+      isActive, sync, clearPreview, handleHover, handleTap, hitTestDim, findById, commitPair, snapPointer,
       getSelectedDim: () => findById(global.HashinState.getSnapshot().selectedId),
       deleteSelectedDim: () => deleteById(global.HashinState.getSnapshot().selectedId),
       setVisible: (v) => { visiblePref = Boolean(v); sync(); },
