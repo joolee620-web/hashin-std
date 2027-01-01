@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.4.1';
+const CACHE_NAME = 'hashin-std-v0.4.2';
 
 const CORE_ASSETS = [
   './',
@@ -76,7 +76,7 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(async () => {
-        const cached = await caches.match(req);
+        const cached = await caches.match(req, { ignoreSearch: true });
         if (cached) return cached;
         if (isNavigate && !isCodeOrStyle) {
           const fallback = await caches.match('./index.html');

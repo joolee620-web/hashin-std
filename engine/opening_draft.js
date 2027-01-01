@@ -91,16 +91,19 @@
 
     function hasOpeningOverlap(wallId, offsetMm, wMm, openings) {
       const list = Array.isArray(openings) ? openings : [];
-      const a0 = offsetMm - wMm * 0.5;
-      const a1 = offsetMm + wMm * 0.5;
+      const targetId = String(wallId || '');
+      if (!targetId) return false;
+      const aMin = Number(offsetMm) - Number(wMm) * 0.5;
+      const aMax = Number(offsetMm) + Number(wMm) * 0.5;
       for (let i = 0; i < list.length; i += 1) {
         const o = list[i];
-        if (!o || o.wallId !== wallId) continue;
+        if (!o || String(o.wallId || '') !== targetId) continue;
         const ow = Math.max(200, Number(o.widthMm) || 900);
         const oOff = Number(o.offsetMm) || 0;
-        const b0 = oOff - ow * 0.5;
-        const b1 = oOff + ow * 0.5;
-        if (a0 < b1 && a1 > b0) return true;
+        const bMin = oOff - ow * 0.5;
+        const bMax = oOff + ow * 0.5;
+        // Strict overlap > 1mm blocked; exact touching (0mm gap) allowed
+        if (aMin < bMax - 1 && bMin < aMax - 1) return true;
       }
       return false;
     }
@@ -166,8 +169,9 @@
         for (let i = 0; i < hits.length; i += 1) {
           let obj = hits[i].object;
           while (obj) {
+            if (obj.userData && obj.userData.type === 'opening') break;
             if (obj.userData && obj.userData.type === 'wall' && obj.userData.id) {
-              const w = walls.find((x) => x.id === obj.userData.id);
+              const w = walls.find((x) => String(x.id) === String(obj.userData.id));
               if (w && hits[i].point) return projectOntoWall(w, hits[i].point, walls, openings);
             }
             obj = obj.parent;
@@ -282,6 +286,7 @@
 
     function handleTap(clientX, clientY) {
       if (!isActive()) return false;
+      clearPreview();
       const hit = findWallSnap(clientX, clientY);
       if (!hit) {
         showToast('벽 위를 탭해 개구부를 배치하세요');
