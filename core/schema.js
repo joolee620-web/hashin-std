@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.3.5';
+  const APP_VERSION = 'v0.3.6';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window'];
   const REF_FACES = ['inner', 'center'];
@@ -47,6 +47,23 @@
     if (typeof code !== 'string') return 0;
     const m = /^C(\d+)$/i.exec(code.trim());
     return m ? Number(m[1]) : 0;
+  }
+
+  function parseBeamCodeNumber(code) {
+    if (typeof code !== 'string') return 0;
+    const m = /^B(\d+)$/i.exec(code.trim());
+    return m ? Number(m[1]) : 0;
+  }
+
+  function nextBeamCode(beams) {
+    let maxNum = 0;
+    if (Array.isArray(beams)) {
+      for (let i = 0; i < beams.length; i += 1) {
+        const n = parseBeamCodeNumber(beams[i] && beams[i].code);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    return 'B' + (maxNum + 1);
   }
 
   function nextColumnCode(columns) {
@@ -120,6 +137,7 @@
       zones: [],
       walls: [],
       columns: [],
+      beams: [],
       openings: [],
       objects: [],
       dimensions: [],
@@ -177,6 +195,26 @@
       snapType: snapType,
       zoneIds: dedupeStrings(c.zoneIds),
       dirtySync: Boolean(c.dirtySync)
+    };
+  }
+
+  function normalizeBeam(b) {
+    const st = b.start && typeof b.start === 'object' ? b.start : (b.p1 || {});
+    const en = b.end && typeof b.end === 'object' ? b.end : (b.p2 || {});
+    const rawCode = toStr(b.code, '').trim();
+    const ceilingMm = toPosNum(b.ceilingMm, 2400);
+    const depthMm = toPosNum(b.depthMm, 400);
+    return {
+      id: b.id,
+      code: /^B\d+$/i.test(rawCode) ? ('B' + Number(rawCode.slice(1))) : '',
+      start: { x: toNum(st.x, 0), y: toNum(st.y, 0) },
+      end: { x: toNum(en.x, 0), y: toNum(en.y, 0) },
+      widthMm: toPosNum(b.widthMm, 200),
+      depthMm: depthMm,
+      ceilingMm: ceilingMm,
+      bottomMm: Math.max(0, ceilingMm - depthMm),
+      zoneIds: dedupeStrings(b.zoneIds),
+      dirtySync: Boolean(b.dirtySync)
     };
   }
 
@@ -316,6 +354,26 @@
         usedColCodes.add(doc.columns[i].code);
       }
     }
+    doc.beams = dedupeById(input.beams, 'bm').map(normalizeBeam);
+    const usedBeamCodes = new Set();
+    let maxBeamNum = 0;
+    for (let i = 0; i < doc.beams.length; i += 1) {
+      const n = parseBeamCodeNumber(doc.beams[i].code);
+      if (n > 0 && !usedBeamCodes.has('B' + n)) {
+        doc.beams[i].code = 'B' + n;
+        usedBeamCodes.add(doc.beams[i].code);
+        if (n > maxBeamNum) maxBeamNum = n;
+      } else {
+        doc.beams[i].code = '';
+      }
+    }
+    for (let i = 0; i < doc.beams.length; i += 1) {
+      if (!doc.beams[i].code) {
+        maxBeamNum += 1;
+        doc.beams[i].code = 'B' + maxBeamNum;
+        usedBeamCodes.add(doc.beams[i].code);
+      }
+    }
     doc.openings = dedupeById(input.openings, 'opn').map(normalizeOpening);
     doc.objects = dedupeById(input.objects, 'obj').map(normalizeObject);
     doc.dimensions = dedupeById(input.dimensions, 'dim').map(normalizeDimension);
@@ -336,6 +394,8 @@
     nextWallCode,
     parseColumnCodeNumber,
     nextColumnCode,
+    parseBeamCodeNumber,
+    nextBeamCode,
     createEmptyDocument,
     validateDocument
   };

@@ -122,9 +122,7 @@
     let interact = null;
     let wallDrafter = null;
     let wallLabels = null;
-    let columnView = null;
-    let columnDrafter = null;
-    let columnUI = null;
+    let columnView = null, columnDrafter = null, columnUI = null, beamView = null, beamDrafter = null, beamUI = null;
 
     try {
       world = global.HashinWorld.createWorld(viewport);
@@ -151,16 +149,19 @@
           onStateChange: () => { if (columnUI) columnUI.updateBar(); }
         });
       }
+      if (global.HashinBeamView) beamView = global.HashinBeamView.createBeamView(world);
+      if (global.HashinBeamDraft) beamDrafter = global.HashinBeamDraft.createBeamDrafter(world, interact, { showToast, onStateChange: () => { if (columnUI) columnUI.updateBar(); } });
       if (interact) {
         interact.setSelectHandler((x, y) => {
           const s = global.HashinState.getSnapshot();
           if (s.appMode !== 'measure' || s.activeTool !== 'select') return false;
           if (columnView) {
             const colId = columnView.hitTestColumn(x, y);
-            if (colId) {
-              global.HashinState.setSelectedId(colId);
-              return true;
-            }
+            if (colId) { global.HashinState.setSelectedId(colId); return true; }
+          }
+          if (beamView) {
+            const bmId = beamView.hitTestBeam(x, y);
+            if (bmId) { global.HashinState.setSelectedId(bmId); return true; }
           }
           return wallLabels && wallLabels.handleSelectTap ? wallLabels.handleSelectTap(x, y) : false;
         });
@@ -184,11 +185,11 @@
     global.HashinState.setAppMode(savedAppMode);
     function syncDraftHandler(tool) {
       if (!interact) return;
-      interact.setDraftHandler(tool === 'column' ? columnDrafter : wallDrafter);
+      const useBeam = tool === 'column' && beamUI && beamUI.getSubMode() === 'beam';
+      interact.setDraftHandler(useBeam ? beamDrafter : (tool === 'column' ? columnDrafter : wallDrafter));
     }
-    if (global.HashinColumnUI) {
-      columnUI = global.HashinColumnUI.bindColumnUI({ columnDrafter: columnDrafter, columnView: columnView, showToast: showToast });
-    }
+    if (global.HashinColumnUI) columnUI = global.HashinColumnUI.bindColumnUI({ columnDrafter, columnView, showToast });
+    if (global.HashinBeamUI) beamUI = global.HashinBeamUI.bindBeamUI({ beamDrafter, beamView, showToast, onSubModeChange: () => { syncDraftHandler(global.HashinState.getSnapshot().activeTool); if (interact) interact.syncCursor(); } });
     const snap0 = global.HashinState.getSnapshot();
     syncDraftHandler(snap0.activeTool);
     updateAppModeUI(snap0.appMode, snap0.activeTool, wallDrafter);
@@ -310,8 +311,8 @@
         if (interact) interact.syncCursor();
         if (wallDrafter) wallDrafter.refresh();
         if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
-        if (columnView) columnView.sync();
-        if (columnUI) columnUI.updateSelectHud();
+        if (columnView) columnView.sync(); if (beamView) beamView.sync();
+        if (columnUI) columnUI.updateSelectHud(); if (beamUI) beamUI.updateSelectHud();
         updateWallElevHud();
       });
     });
@@ -426,10 +427,9 @@
       if (e.key !== 'Delete' && e.key !== 'Backspace') return;
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (columnView && columnView.getSelectedColumn()) {
-        e.preventDefault();
-        columnView.deleteSelectedColumn();
-      } else if (wallLabels && wallLabels.getSelectedWall()) {
+      if (beamView && beamView.getSelectedBeam()) { e.preventDefault(); beamView.deleteSelectedBeam(); }
+      else if (columnView && columnView.getSelectedColumn()) { e.preventDefault(); columnView.deleteSelectedColumn(); }
+      else if (wallLabels && wallLabels.getSelectedWall()) {
         e.preventDefault();
         wallLabels.deleteSelectedWall();
       }
@@ -442,22 +442,22 @@
         if (reason === 'reset') { if (wallDrafter) { wallDrafter.setThicknessMm(120); wallDrafter.endChain(true); } if (columnDrafter) columnDrafter.clearPreview(); syncThickUI(120); syncGhostUI(false); }
         updateWallDraftBar(snapshot.appMode, snapshot.activeTool, wallDrafter);
         if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation') wallLabels.applyElevation(); }
-        if (columnView) columnView.sync();
-        if (columnUI) { columnUI.updateBar(snapshot); columnUI.updateSelectHud(snapshot); }
+        if (columnView) columnView.sync(); if (beamView) beamView.sync();
+        if (columnUI) { columnUI.updateBar(snapshot); columnUI.updateSelectHud(snapshot); } if (beamUI) { beamUI.syncDimsUI(); beamUI.updateSelectHud(snapshot); }
         updateWallElevHud(snapshot);
       }
       if (reason === 'view') {
         updateViewButtons(snapshot.viewMode);
         if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
-        if (columnView) columnView.sync();
-        if (columnUI) columnUI.updateSelectHud(snapshot);
+        if (columnView) columnView.sync(); if (beamView) beamView.sync();
+        if (columnUI) columnUI.updateSelectHud(snapshot); if (beamUI) beamUI.updateSelectHud(snapshot);
         updateWallElevHud(snapshot);
       }
       if (reason === 'selection' || reason === 'wallFace' || reason === 'ghost') {
         if (reason === 'ghost') syncGhostUI(snapshot.ghostMode);
         if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation' && reason !== 'ghost') wallLabels.applyElevation(); }
-        if (columnView) columnView.sync();
-        if (columnUI) columnUI.updateSelectHud(snapshot);
+        if (columnView) columnView.sync(); if (beamView) beamView.sync();
+        if (columnUI) columnUI.updateSelectHud(snapshot); if (beamUI) beamUI.updateSelectHud(snapshot);
         updateWallElevHud(snapshot);
       }
       if (reason === 'tool' || reason === 'appMode') {
@@ -476,11 +476,11 @@
     });
     if (!world.isFallback) global.HashinGeometry.syncDocument(world, global.HashinState.getSnapshot().doc);
     if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
-    if (columnView) columnView.sync();
-    if (columnUI) columnUI.updateSelectHud();
+    if (columnView) columnView.sync(); if (beamView) beamView.sync();
+    if (columnUI) columnUI.updateSelectHud(); if (beamUI) beamUI.updateSelectHud();
     updateWallElevHud();
 
-    global.HashinApp = { world: world, interact: interact, wallDrafter: wallDrafter, wallLabels: wallLabels, columnView: columnView, columnDrafter: columnDrafter, version: global.HashinSchema.APP_VERSION };
+    global.HashinApp = { world, interact, wallDrafter, wallLabels, columnView, columnDrafter, beamView, beamDrafter, beamUI, version: global.HashinSchema.APP_VERSION };
     registerServiceWorker();
   }
 

@@ -100,6 +100,7 @@
           global.HashinGeometry.syncDocument(ctx.world, global.HashinState.getSnapshot().doc);
           if (global.HashinApp && global.HashinApp.wallLabels) global.HashinApp.wallLabels.sync();
           if (global.HashinApp && global.HashinApp.columnView) global.HashinApp.columnView.sync();
+          if (global.HashinApp && global.HashinApp.beamView) global.HashinApp.beamView.sync();
         }
         ctx.showToast(centerVisible ? '센터선 표시 ON' : '센터선 표시 OFF');
       });

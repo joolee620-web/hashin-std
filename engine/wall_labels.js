@@ -329,8 +329,9 @@
       const selWall = findWallById(snap.selectedId);
       if (snap.selectedId && !selWall) {
         const cols = (snap.doc && Array.isArray(snap.doc.columns)) ? snap.doc.columns : [];
-        const isCol = cols.some((c) => c.id === snap.selectedId);
-        if (!isCol) {
+        const beams = (snap.doc && Array.isArray(snap.doc.beams)) ? snap.doc.beams : [];
+        const isOther = cols.some((c) => c.id === snap.selectedId) || beams.some((b) => b.id === snap.selectedId);
+        if (!isOther) {
           global.HashinState.setSelectedId(null);
           return;
         }

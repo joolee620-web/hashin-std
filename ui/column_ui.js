@@ -116,7 +116,8 @@
     if (undoBtn) {
       undoBtn.addEventListener('click', () => {
         if (global.HashinState.undo()) {
-          showToast('이전 기둥 되돌리기');
+          const isBeam = global.HashinApp && global.HashinApp.beamUI && global.HashinApp.beamUI.getSubMode() === 'beam';
+          showToast(isBeam ? '이전 보 되돌리기' : '이전 기둥 되돌리기');
         }
       });
     }
@@ -124,6 +125,7 @@
       closeBtn.addEventListener('click', () => {
         if (sizePop) sizePop.hidden = true;
         if (columnDrafter) columnDrafter.clearPreview();
+        if (global.HashinApp && global.HashinApp.beamDrafter) global.HashinApp.beamDrafter.endChain();
         global.HashinState.setActiveTool('select');
         showToast('선택 도구 활성');
       });
