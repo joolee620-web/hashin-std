@@ -320,15 +320,55 @@
       return raycastWalls(clientX, clientY);
     }
 
+    function pulseHud(el) {
+      if (!el) return;
+      el.classList.remove('hud-edit-pulse');
+      void el.offsetWidth;
+      el.classList.add('hud-edit-pulse');
+      global.setTimeout(() => el.classList.remove('hud-edit-pulse'), 700);
+    }
+
+    function openEditForTarget(target) {
+      if (!target) return;
+      global.HashinState.setSelectedId(target.id);
+      const map = {
+        wall: ['wallElevHud', 'wallSelHeightBtn', 'wallSelHeightPopover'],
+        column: ['colSelectHud', 'colSelHeightBtn', 'colSelHeightPopover'],
+        beam: ['beamSelectHud', 'beamSelLenBtn', 'beamSelLenPopover'],
+        opening: ['openingSelectHud', '', ''],
+        mep: ['mepSelectHud', '', '']
+      };
+      const spec = map[target.kind];
+      if (!spec) return;
+      global.setTimeout(() => {
+        const hud = document.getElementById(spec[0]);
+        pulseHud(hud);
+        const btn = spec[1] ? document.getElementById(spec[1]) : (hud && hud.querySelector('button:not([hidden]), input:not([hidden])'));
+        const pop = spec[2] ? document.getElementById(spec[2]) : null;
+        if (btn) {
+          if (pop && pop.hidden) btn.click();
+          btn.focus({ preventScroll: true });
+        }
+      }, 40);
+    }
+
     // Events
-    if (ctxMenu) ctxMenu.addEventListener('pointerdown', (e) => e.stopPropagation());
-    if (ctxEditBtn) ctxEditBtn.addEventListener('click', () => {
+    if (ctxMenu) {
+      ctxMenu.addEventListener('pointerdown', (e) => e.stopPropagation());
+      ctxMenu.addEventListener('pointerup', (e) => e.stopPropagation());
+      ctxMenu.addEventListener('click', (e) => e.stopPropagation());
+    }
+    if (ctxEditBtn) ctxEditBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
       if (!pendingTarget) return;
-      const id = pendingTarget.id;
+      const target = pendingTarget;
       closeContextMenu();
-      global.HashinState.setSelectedId(id);
+      openEditForTarget(target);
     });
-    if (ctxHideBtn) ctxHideBtn.addEventListener('click', () => {
+    if (ctxHideBtn) ctxHideBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
       if (!pendingTarget) return;
       const id = pendingTarget.id;
       closeContextMenu();
