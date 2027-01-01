@@ -22,12 +22,12 @@
 
     let startPt = null;
     let lockedKey = null;
-    let snapMode = 'all'; // 'all' | 'center' | 'outer'
+    let snapMode = 'all';
     let visiblePref = global.HashinStorage && global.HashinStorage.loadDimsVisible
       ? global.HashinStorage.loadDimsVisible()
       : true;
     const badgePool = new Map();
-    const segmentMeta = []; // { id, code, a, b, len, mid }
+    const segmentMeta = []; // { id, code, oa, ob, len, mid, offsetMm }
 
     function isActive() {
       const s = global.HashinState.getSnapshot();
@@ -70,6 +70,70 @@
       return res;
     }
 
+    function collectLanes(dims, doc, skipId) {
+      const lanes = [];
+      for (let i = 0; i < dims.length; i += 1) {
+        const d = dims[i];
+        if (!d || d.id === skipId || !d.start || !d.end) continue;
+        const { ux, uy, nx, ny, len } = global.HashinDimSnap.getPerpNormal(d.start, d.end);
+        const off = (typeof d.offsetMm === 'number' && Number.isFinite(d.offsetMm))
+          ? d.offsetMm
+          : global.HashinDimSnap.computeAutoOffsetMm(d.start, d.end, doc, lanes);
+        lanes.push({
+          ux, uy, nx, ny, len,
+          mx: ((d.start.x || 0) + (d.end.x || 0)) * 0.5,
+          my: ((d.start.y || 0) + (d.end.y || 0)) * 0.5,
+          offsetMm: off
+        });
+      }
+      return lanes;
+    }
+
+    function drawOffsetCadDim(group, p1, p2, offsetMm, color, opacity, isSel, isDashed) {
+      const { ux, uy, nx, ny, len } = global.HashinDimSnap.getPerpNormal(p1, p2);
+      if (len < 1) return null;
+      const z1 = (p1.z || 0) + 20, z2 = (p2.z || 0) + 20;
+      const sign = offsetMm >= 0 ? 1 : -1;
+      const extTail = sign * 50;
+      const gap = sign * 24;
+
+      const a0 = new THREE.Vector3(p1.x + nx * gap, p1.y + ny * gap, z1);
+      const b0 = new THREE.Vector3(p2.x + nx * gap, p2.y + ny * gap, z2);
+      const oa = new THREE.Vector3(p1.x + nx * offsetMm, p1.y + ny * offsetMm, z1);
+      const ob = new THREE.Vector3(p2.x + nx * offsetMm, p2.y + ny * offsetMm, z2);
+      const ea = new THREE.Vector3(p1.x + nx * (offsetMm + extTail), p1.y + ny * (offsetMm + extTail), z1);
+      const eb = new THREE.Vector3(p2.x + nx * (offsetMm + extTail), p2.y + ny * (offsetMm + extTail), z2);
+
+      const lineMat = isDashed
+        ? new THREE.LineDashedMaterial({ color, dashSize: 90, gapSize: 55, transparent: true, opacity, depthTest: false })
+        : new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+      const dimLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([oa, ob]), lineMat);
+      if (isDashed) dimLine.computeLineDistances();
+      dimLine.renderOrder = isSel ? 82 : 68;
+      group.add(dimLine);
+
+      // Thin CAD extension lines
+      const extMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: opacity * 0.65, depthTest: false });
+      const extSegs = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([a0, ea, b0, eb]), extMat);
+      extSegs.renderOrder = isSel ? 81 : 67;
+      group.add(extSegs);
+
+      // 45° diagonal CAD end ticks
+      const tickHalf = 52;
+      const tx = (ux + nx) * 0.7071 * tickHalf;
+      const ty = (uy + ny) * 0.7071 * tickHalf;
+      const tk = new THREE.Vector3(tx, ty, 0);
+      const tickMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+      const ticks = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
+        oa.clone().sub(tk), oa.clone().add(tk),
+        ob.clone().sub(tk), ob.clone().add(tk)
+      ]), tickMat);
+      ticks.renderOrder = isSel ? 83 : 69;
+      group.add(ticks);
+
+      return { oa, ob, mid: oa.clone().add(ob).multiplyScalar(0.5), len };
+    }
+
     function addRing(x, y, z, r, color) {
       const segs = 16, arr = [];
       for (let i = 0; i < segs; i += 1) {
@@ -105,18 +169,16 @@
       const marker = new THREE.LineSegments(geo, mat);
       marker.renderOrder = 86;
       previewGroup.add(marker);
-      if (withOuterRing && pt.snapped) {
-        addRing(pt.x, pt.y, z, r + 34, pt.ortho ? 0xfbbf24 : 0x7dd3fc);
-      }
+      if (withOuterRing && pt.snapped) addRing(pt.x, pt.y, z, r + 34, pt.ortho ? 0xfbbf24 : 0x7dd3fc);
     }
 
     function addOrthoGuide(p1, orthoAxis) {
-      const span = 2800;
-      const z = (p1.z || 0) + 18;
-      const a = new THREE.Vector3(p1.x - orthoAxis.ux * span, p1.y - orthoAxis.uy * span, z);
-      const b = new THREE.Vector3(p1.x + orthoAxis.ux * span, p1.y + orthoAxis.uy * span, z);
+      const span = 2800, z = (p1.z || 0) + 18;
       const gLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([a, b]),
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(p1.x - orthoAxis.ux * span, p1.y - orthoAxis.uy * span, z),
+          new THREE.Vector3(p1.x + orthoAxis.ux * span, p1.y + orthoAxis.uy * span, z)
+        ]),
         new THREE.LineDashedMaterial({ color: 0x22d3ee, dashSize: 120, gapSize: 70, transparent: true, opacity: 0.72, depthTest: false })
       );
       gLine.computeLineDistances();
@@ -126,11 +188,7 @@
 
     function renderPreview(curPt, touchClient) {
       clearGroup(previewGroup);
-      if (!curPt) {
-        onTouchPill(null);
-        onLiveChange(startPt ? '끝점 탭' : '시작점 탭');
-        return;
-      }
+      if (!curPt) { onTouchPill(null); onLiveChange(startPt ? '끝점 탭' : '시작점 탭'); return; }
       const primaryColor = curPt.ortho ? 0xfbbf24 : (curPt.snapped ? 0x38bdf8 : 0xe2e8f0);
       addSnapMarker(curPt, primaryColor, true);
 
@@ -139,14 +197,11 @@
       if (startPt) {
         addSnapMarker(startPt, 0x38bdf8, false);
         if (curPt.ortho && curPt.orthoAxis) addOrthoGuide(startPt, curPt.orthoAxis);
-        const geo = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(startPt.x, startPt.y, (startPt.z || 0) + 20),
-          new THREE.Vector3(curPt.x, curPt.y, (curPt.z || 0) + 20)
-        ]);
-        const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: curPt.ortho ? 0xfbbf24 : 0x38bdf8, dashSize: 90, gapSize: 55, depthTest: false }));
-        line.computeLineDistances();
-        line.renderOrder = 84;
-        previewGroup.add(line);
+        const snap = global.HashinState.getSnapshot();
+        const doc = snap.doc || {};
+        const dims = Array.isArray(doc.dimensions) ? doc.dimensions : [];
+        const off = global.HashinDimSnap.computeAutoOffsetMm(startPt, curPt, doc, collectLanes(dims, doc, null));
+        drawOffsetCadDim(previewGroup, startPt, curPt, off, curPt.ortho ? 0xfbbf24 : 0x38bdf8, 0.92, true, true);
         dist = Math.hypot(curPt.x - startPt.x, curPt.y - startPt.y, (curPt.z || 0) - (startPt.z || 0));
         onLiveChange((tag ? '스냅: ' + tag + ' · ' : '') + fmtMm(dist) + ' mm');
       } else {
@@ -154,15 +209,7 @@
       }
 
       if (touchClient) {
-        onTouchPill({
-          x: touchClient.x,
-          y: touchClient.y,
-          kind: curPt.kind,
-          label: tag || '자유',
-          snapped: Boolean(curPt.snapped),
-          ortho: Boolean(curPt.ortho),
-          distMm: dist !== null ? Math.round(dist) : null
-        });
+        onTouchPill({ x: touchClient.x, y: touchClient.y, kind: curPt.kind, label: tag || '자유', snapped: Boolean(curPt.snapped), ortho: Boolean(curPt.ortho), distMm: dist !== null ? Math.round(dist) : null });
       } else {
         onTouchPill(null);
       }
@@ -176,6 +223,7 @@
       const nextDoc = JSON.parse(JSON.stringify(snap.doc));
       if (!Array.isArray(nextDoc.dimensions)) nextDoc.dimensions = [];
       const code = global.HashinSchema.nextDimensionCode(nextDoc.dimensions);
+      const offsetMm = global.HashinDimSnap.computeAutoOffsetMm(p1, p2, nextDoc, collectLanes(nextDoc.dimensions, nextDoc, null));
       nextDoc.dimensions.push({
         id: global.HashinSchema.generateId('dim'),
         code,
@@ -183,6 +231,7 @@
         end: { x: p2.x, y: p2.y, z: p2.z || 0 },
         lengthMm: len,
         valueMm: len,
+        offsetMm,
         source: 'manual'
       });
       if (!global.HashinState.setDocument(nextDoc, { reason: 'doc' })) return false;
@@ -220,45 +269,51 @@
       segmentMeta.length = 0;
       if (!visiblePref) { syncBadges(); world.scheduleRender(); return; }
       const snap = global.HashinState.getSnapshot();
-      const dims = (snap.doc && Array.isArray(snap.doc.dimensions)) ? snap.doc.dimensions : [];
+      const doc = snap.doc || {};
+      const dims = Array.isArray(doc.dimensions) ? doc.dimensions : [];
+      const placedLanes = [];
       for (let i = 0; i < dims.length; i += 1) {
         const dm = dims[i];
         if (!dm || !dm.start || !dm.end) continue;
-        const a = new THREE.Vector3(dm.start.x, dm.start.y, (dm.start.z || 0) + 20);
-        const b = new THREE.Vector3(dm.end.x, dm.end.y, (dm.end.z || 0) + 20);
-        const dir = new THREE.Vector3().subVectors(b, a);
-        const len = dir.length();
-        if (len < 1) continue;
-        dir.normalize();
+        const { ux, uy, nx, ny, len } = global.HashinDimSnap.getPerpNormal(dm.start, dm.end);
+        const off = (typeof dm.offsetMm === 'number' && Number.isFinite(dm.offsetMm))
+          ? dm.offsetMm
+          : global.HashinDimSnap.computeAutoOffsetMm(dm.start, dm.end, doc, placedLanes);
+        placedLanes.push({ ux, uy, nx, ny, len, mx: ((dm.start.x || 0) + (dm.end.x || 0)) * 0.5, my: ((dm.start.y || 0) + (dm.end.y || 0)) * 0.5, offsetMm: off });
+
         const isSel = snap.selectedId === dm.id;
-        const mat = new THREE.LineBasicMaterial({ color: isSel ? 0x7dd3fc : 0x38bdf8, transparent: true, opacity: isSel ? 1 : 0.88, depthTest: false });
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), mat);
-        line.renderOrder = isSel ? 82 : 68;
-        dimGroup.add(line);
-
-        const perp = Math.abs(dir.z) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-dir.y, dir.x, 0).normalize();
-        const tk = perp.multiplyScalar(55);
-        const ticks = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([a.clone().sub(tk), a.clone().add(tk), b.clone().sub(tk), b.clone().add(tk)]), mat);
-        ticks.renderOrder = 69;
-        dimGroup.add(ticks);
-
-        segmentMeta.push({ id: dm.id, code: dm.code, a, b, len: dm.lengthMm || len, mid: a.clone().add(b).multiplyScalar(0.5) });
+        const geo = drawOffsetCadDim(dimGroup, dm.start, dm.end, off, isSel ? 0x7dd3fc : 0x38bdf8, isSel ? 1 : 0.9, isSel, false);
+        if (geo) segmentMeta.push({ id: dm.id, code: dm.code, oa: geo.oa, ob: geo.ob, len: dm.lengthMm || len, mid: geo.mid, offsetMm: off });
       }
       syncBadges();
       world.scheduleRender();
     }
 
+    function updateOffset(id, transformFn) {
+      const snap = global.HashinState.getSnapshot();
+      const nextDoc = JSON.parse(JSON.stringify(snap.doc));
+      const arr = nextDoc.dimensions || [];
+      const dm = arr.find((d) => d.id === id);
+      if (!dm) return false;
+      const curOff = (typeof dm.offsetMm === 'number' && Number.isFinite(dm.offsetMm))
+        ? dm.offsetMm
+        : global.HashinDimSnap.computeAutoOffsetMm(dm.start, dm.end, nextDoc, collectLanes(arr, nextDoc, id));
+      dm.offsetMm = Math.round(transformFn(curOff));
+      return global.HashinState.setDocument(nextDoc, { reason: 'doc' });
+    }
+
     function hitTestDim(clientX, clientY) {
       if (!visiblePref) return null;
-      let bestId = null, bestD = 20;
+      let bestId = null, bestD = 26;
       for (let i = 0; i < segmentMeta.length; i += 1) {
         const m = segmentMeta[i];
-        const pa = project(m.a), pb = project(m.b);
-        const dx = pb.x - pa.x, dy = pb.y - pa.y;
-        const l2 = dx * dx + dy * dy;
+        const pa = project(m.oa), pb = project(m.ob), pm = project(m.mid);
+        const dm = Math.hypot(clientX - pm.x, clientY - pm.y);
+        if (dm < 26 && dm < bestD) { bestD = dm; bestId = m.id; }
+        const dx = pb.x - pa.x, dy = pb.y - pa.y, l2 = dx * dx + dy * dy;
         const t = l2 > 0 ? Math.max(0, Math.min(1, ((clientX - pa.x) * dx + (clientY - pa.y) * dy) / l2)) : 0;
         const d = Math.hypot(clientX - (pa.x + t * dx), clientY - (pa.y + t * dy));
-        if (d < bestD) { bestD = d; bestId = m.id; }
+        if (d < 20 && d < bestD) { bestD = d; bestId = m.id; }
       }
       return bestId;
     }
@@ -286,8 +341,7 @@
     function handleHover(cx, cy, pointerType) {
       if (!isActive()) return;
       const isTouch = pointerType === 'touch';
-      const pt = snapPointer(cx, cy, isTouch);
-      renderPreview(pt, isTouch ? { x: cx, y: cy } : null);
+      renderPreview(snapPointer(cx, cy, isTouch), isTouch ? { x: cx, y: cy } : null);
     }
 
     function handleTap(cx, cy, pointerType) {
@@ -312,13 +366,18 @@
 
     return {
       isActive, sync, clearPreview, handleHover, handleTap, hitTestDim, findById, commitPair, snapPointer,
+      flipOffset: (id) => updateOffset(id, (v) => -v),
+      stepOffset: (id, delta) => updateOffset(id, (v) => v + (v >= 0 ? delta : -delta)),
       setSnapMode: (m) => { snapMode = (m === 'center' || m === 'outer') ? m : 'all'; lockedKey = null; return snapMode; },
       getSnapMode: () => snapMode,
       getSelectedDim: () => findById(global.HashinState.getSnapshot().selectedId),
       deleteSelectedDim: () => deleteById(global.HashinState.getSnapshot().selectedId),
       setVisible: (v) => { visiblePref = Boolean(v); sync(); },
       isVisible: () => visiblePref,
-      getDebugState: () => ({ visible: visiblePref, snapMode, count: segmentMeta.length, codes: segmentMeta.map((m) => m.code), hasStart: Boolean(startPt) }),
+      getDebugState: () => ({
+        visible: visiblePref, snapMode, count: segmentMeta.length, hasStart: Boolean(startPt),
+        items: segmentMeta.map((m) => ({ id: m.id, code: m.code, len: m.len, offsetMm: m.offsetMm, mid: { x: Math.round(m.mid.x), y: Math.round(m.mid.y) } }))
+      }),
       refresh: () => { if (!isActive()) clearPreview(); },
       dispose: () => { unsubRender(); global.removeEventListener('keydown', onKey); clearPreview(); clearGroup(dimGroup); world.scene.remove(dimGroup); world.scene.remove(previewGroup); badgePool.forEach((el) => el.remove()); }
     };

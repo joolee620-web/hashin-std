@@ -270,7 +270,78 @@
     return { x: rawPt.x, y: rawPt.y, z: 0, snapped: false, ortho: false, kind: 'free', tier: 9, snapLabel: '', key: null };
   }
 
+
+  function getPerpNormal(p1, p2) {
+    const dx = (p2.x || 0) - (p1.x || 0);
+    const dy = (p2.y || 0) - (p1.y || 0);
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return { ux: 1, uy: 0, nx: 0, ny: 1, len: 0 };
+    const ux = dx / len, uy = dy / len;
+    return { ux, uy, nx: -uy, ny: ux, len };
+  }
+
+  function computeAutoOffsetMm(p1, p2, doc, existingLanes) {
+    const walls = (doc && Array.isArray(doc.walls)) ? doc.walls : [];
+    const { ux, uy, nx, ny, len } = getPerpNormal(p1, p2);
+    if (len < 1) return 360;
+    const mx = ((p1.x || 0) + (p2.x || 0)) * 0.5;
+    const my = ((p1.y || 0) + (p2.y || 0)) * 0.5;
+
+    let outSign = 1;
+    if (walls.length > 0 && global.HashinDimAuto && global.HashinDimAuto.computeCentroid) {
+      const c = global.HashinDimAuto.computeCentroid(walls);
+      const dPlus = Math.hypot(mx + nx * 100 - c.x, my + ny * 100 - c.y);
+      const dMinus = Math.hypot(mx - nx * 100 - c.x, my - ny * 100 - c.y);
+      outSign = dPlus >= dMinus ? 1 : -1;
+    }
+
+    // Check if aligned along an existing wall (Lane 2 outside auto-dim line at thick/2 + 240mm)
+    let matchedWallThick = 0;
+    for (let i = 0; i < walls.length; i += 1) {
+      const w = wallInfo(walls[i]);
+      const dot = Math.abs(ux * w.ux + uy * w.uy);
+      if (dot < 0.94) continue;
+      const distToLine = Math.abs((mx - w.x1) * w.nx + (my - w.y1) * w.ny);
+      if (distToLine <= w.ht + 260) {
+        matchedWallThick = Math.max(matchedWallThick, w.ht * 2);
+      }
+    }
+
+    const baseMag = matchedWallThick > 0 ? (matchedWallThick * 0.5 + 700) : 360;
+    let offset = outSign * baseMag;
+
+    // Stagger Lane 2 -> Lane 3+ if another manual dim sits on the same side & axis
+    if (Array.isArray(existingLanes) && existingLanes.length > 0) {
+      let guard = 0;
+      while (guard < 6) {
+        let hit = false;
+        for (let i = 0; i < existingLanes.length; i += 1) {
+          const e = existingLanes[i];
+          if (Math.abs(ux * e.ux + uy * e.uy) < 0.94) continue;
+          const offA = Math.sign(offset) * Math.abs(offset);
+          const sameSide = (nx * e.nx + ny * e.ny >= 0) ? (e.offsetMm * offA > 0) : (e.offsetMm * offA < 0);
+          if (!sameSide) continue;
+          const eOffAligned = (nx * e.nx + ny * e.ny >= 0) ? e.offsetMm : -e.offsetMm;
+          if (Math.abs(eOffAligned - offset) < 220) {
+            const dMid = Math.hypot(mx - e.mx, my - e.my);
+            if (dMid < (len + e.len) * 0.45 + 120) {
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (!hit) break;
+        offset += outSign * 260;
+        guard += 1;
+      }
+    }
+
+    return Math.round(offset);
+  }
+
   global.HashinDimSnap = {
+    getPerpNormal,
+    computeAutoOffsetMm,
     TOUCH_RADIUS_PX,
     MOUSE_RADIUS_PX,
     HYSTERESIS_PX,

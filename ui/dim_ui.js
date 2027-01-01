@@ -46,6 +46,9 @@
     const selCode = document.getElementById('dimSelCode');
     const selLen = document.getElementById('dimSelLen');
     const selDelBtn = document.getElementById('dimDeleteBtn');
+    const selFlipBtn = document.getElementById('dimFlipBtn');
+    const selMinusBtn = document.getElementById('dimStepMinusBtn');
+    const selPlusBtn = document.getElementById('dimStepPlusBtn');
 
     function updateTouchPill(info) {
       if (!touchPill) return;
@@ -129,6 +132,18 @@
         showToast('선택 도구 활성');
       });
     }
+    if (selFlipBtn) selFlipBtn.addEventListener('click', () => {
+      const dm = manualDim.getSelectedDim();
+      if (dm && manualDim.flipOffset(dm.id)) showToast('치수 방향 반전');
+    });
+    if (selMinusBtn) selMinusBtn.addEventListener('click', () => {
+      const dm = manualDim.getSelectedDim();
+      if (dm) manualDim.stepOffset(dm.id, -200);
+    });
+    if (selPlusBtn) selPlusBtn.addEventListener('click', () => {
+      const dm = manualDim.getSelectedDim();
+      if (dm) manualDim.stepOffset(dm.id, 200);
+    });
     if (selDelBtn) selDelBtn.addEventListener('click', () => manualDim.deleteSelectedDim());
 
     global.addEventListener('keydown', (e) => {

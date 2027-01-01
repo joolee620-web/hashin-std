@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.5.3';
+  const APP_VERSION = 'v0.5.4';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window', 'open'];
   const REF_FACES = ['inner', 'center'];
@@ -311,6 +311,9 @@
     if (hasPts) {
       out.start = { x: toNum(dim.start.x, 0), y: toNum(dim.start.y, 0), z: toNum(dim.start.z, 0) };
       out.end = { x: toNum(dim.end.x, 0), y: toNum(dim.end.y, 0), z: toNum(dim.end.z, 0) };
+    }
+    if (typeof dim.offsetMm === 'number' && Number.isFinite(dim.offsetMm)) {
+      out.offsetMm = Math.round(dim.offsetMm);
     }
     return out;
   }
