@@ -13,6 +13,7 @@
     const bar = document.getElementById('openingDraftBar');
     const doorBtn = document.getElementById('opModeDoorBtn');
     const winBtn = document.getElementById('opModeWinBtn');
+    const openBtn = document.getElementById('opModeOpenBtn');
     const wBtn = document.getElementById('opWidthBtn');
     const wPop = document.getElementById('opWidthPopover');
     const wPresets = document.getElementById('opWidthPresets');
@@ -26,12 +27,7 @@
     const undoBtn = document.getElementById('opUndoBtn');
     const closeBtn = document.getElementById('opCloseBtn');
 
-    const selHud = document.getElementById('openingSelectHud');
-    const selCode = document.getElementById('opSelCode');
-    const selDim = document.getElementById('opSelDim');
-    const flipHingeBtn = document.getElementById('opFlipHingeBtn');
-    const flipSwingBtn = document.getElementById('opFlipSwingBtn');
-    const selDelBtn = document.getElementById('opDeleteBtn');
+const openingHud = global.HashinOpeningHud ? global.HashinOpeningHud.initHud({ openingView }) : null;
 
     function closePops() {
       [wPop, hPop, sPop].forEach((p) => { if (p) p.hidden = true; });
@@ -47,6 +43,10 @@
       if (winBtn) {
         winBtn.classList.toggle('active', cfg.kind === 'window');
         winBtn.setAttribute('aria-pressed', cfg.kind === 'window' ? 'true' : 'false');
+      }
+      if (openBtn) {
+        openBtn.classList.toggle('active', cfg.kind === 'open');
+        openBtn.setAttribute('aria-pressed', cfg.kind === 'open' ? 'true' : 'false');
       }
       if (wBtn) wBtn.textContent = '폭 ' + cfg.widthMm;
       if (wInput && document.activeElement !== wInput) wInput.value = String(cfg.widthMm);
@@ -84,23 +84,12 @@
     }
 
     function updateSelectHud(snap) {
-      if (!selHud) return;
-      const s = snap || global.HashinState.getSnapshot();
-      const op = openingView.getSelectedOpening();
-      const show = Boolean(op) && s.viewMode !== 'elevation';
-      selHud.hidden = !show;
-      if (!op || !show) return;
-      const isDoor = op.kind !== 'window' && op.type !== 'window';
-      if (selCode) selCode.textContent = op.code || (isDoor ? 'D?' : 'WN?');
-      if (selDim) selDim.textContent = isDoor
-        ? (Math.round(op.widthMm) + '×' + Math.round(op.heightMm))
-        : (Math.round(op.widthMm) + '×' + Math.round(op.heightMm) + ' (턱 ' + Math.round(op.sillMm || 0) + ')');
-      if (flipHingeBtn) flipHingeBtn.hidden = !isDoor;
-      if (flipSwingBtn) flipSwingBtn.hidden = !isDoor;
+      if (openingHud) openingHud.update(snap);
     }
 
     if (doorBtn) doorBtn.addEventListener('click', () => { openingDrafter.setKind('door'); syncDraftUI(); showToast('문 배치 · 벽 위 탭'); });
     if (winBtn) winBtn.addEventListener('click', () => { openingDrafter.setKind('window'); syncDraftUI(); showToast('창문 배치 · 벽 위 탭'); });
+    if (openBtn) openBtn.addEventListener('click', () => { openingDrafter.setKind('open'); syncDraftUI(); showToast('오픈 배치 · 벽 위 탭'); });
 
     function bindPop(btn, pop, inp, min, max, setter) {
       if (btn && pop) {
@@ -137,9 +126,7 @@
         showToast('선택 도구 활성');
       });
     }
-    if (flipHingeBtn) flipHingeBtn.addEventListener('click', () => { const op = openingView.getSelectedOpening(); if (op) openingView.flipHinge(op.id); });
-    if (flipSwingBtn) flipSwingBtn.addEventListener('click', () => { const op = openingView.getSelectedOpening(); if (op) openingView.flipSwing(op.id); });
-    if (selDelBtn) selDelBtn.addEventListener('click', () => openingView.deleteSelectedOpening());
+
 
     global.addEventListener('keydown', (e) => {
       if (e.key !== 'Delete' && e.key !== 'Backspace') return;

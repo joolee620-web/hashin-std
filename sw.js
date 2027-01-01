@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.4.2';
+const CACHE_NAME = 'hashin-std-v0.4.3';
 
 const CORE_ASSETS = [
   './',
@@ -22,6 +22,7 @@ const CORE_ASSETS = [
   './engine/column_draft.js',
   './engine/beam_view.js',
   './engine/beam_draft.js',
+  './engine/opening_open.js',
   './engine/opening_view.js',
   './engine/opening_draft.js',
   './engine/interact.js',
@@ -31,6 +32,7 @@ const CORE_ASSETS = [
   './ui/column_ui.js',
   './ui/beam_ui.js',
   './ui/height_chip.js',
+  './ui/opening_hud.js',
   './ui/opening_ui.js',
   './ui/shell.js',
   './dev/quick_size_test.js' // removable test script

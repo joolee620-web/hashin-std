@@ -12,7 +12,7 @@
     previewGroup.name = 'openingDraftPreview';
     world.scene.add(previewGroup);
 
-    let kind = 'door'; // 'door' | 'window'
+    let kind = 'door'; // 'door' | 'window' | 'open'
     let widthMm = 900;
     let heightMm = 2100;
     let sillMm = 0;
@@ -31,15 +31,19 @@
     }
 
     function setKind(next) {
-      kind = next === 'window' ? 'window' : 'door';
+      kind = next === 'window' ? 'window' : (next === 'open' ? 'open' : 'door');
       if (kind === 'door') {
         widthMm = 900;
         heightMm = 2100;
         sillMm = 0;
-      } else {
+      } else if (kind === 'window') {
         widthMm = 1200;
         heightMm = 1200;
         sillMm = 900;
+      } else {
+        widthMm = 1200;
+        heightMm = 2100;
+        sillMm = 0;
       }
       clearPreview();
       return getConfig();
@@ -89,7 +93,7 @@
       return { startClear, endClear };
     }
 
-    function hasOpeningOverlap(wallId, offsetMm, wMm, openings) {
+    function hasOpeningOverlap(wallId, offsetMm, wMm, openings, excludeId) {
       const list = Array.isArray(openings) ? openings : [];
       const targetId = String(wallId || '');
       if (!targetId) return false;
@@ -97,7 +101,7 @@
       const aMax = Number(offsetMm) + Number(wMm) * 0.5;
       for (let i = 0; i < list.length; i += 1) {
         const o = list[i];
-        if (!o || String(o.wallId || '') !== targetId) continue;
+        if (!o || (excludeId && String(o.id) === String(excludeId)) || String(o.wallId || '') !== targetId) continue;
         const ow = Math.max(200, Number(o.widthMm) || 900);
         const oOff = Number(o.offsetMm) || 0;
         const bMin = oOff - ow * 0.5;
@@ -204,7 +208,7 @@
       if (!snapHit) return;
       previewGroup.visible = true;
       const isBad = Boolean(snapHit.invalid);
-      const color = isBad ? 0xef4444 : (kind === 'door' ? 0xfbbf24 : 0x38bdf8);
+      const color = isBad ? 0xef4444 : (kind === 'door' ? 0xfbbf24 : (kind === 'open' ? 0xcbd5e1 : 0x38bdf8));
       const thick = (Number(snapHit.wall.thicknessMm) || 120) + 18;
       const cz = sillMm + heightMm * 0.5;
       const boxGeo = new THREE.BoxGeometry(snapHit.widthMm, thick, heightMm);
@@ -218,7 +222,7 @@
       mesh.position.set(snapHit.x, snapHit.y, cz);
       mesh.rotation.z = snapHit.ang;
       mesh.renderOrder = 72;
-      mesh.userData = { invalid: isBad, color: isBad ? '#ef4444' : (kind === 'door' ? '#fbbf24' : '#38bdf8') };
+      mesh.userData = { invalid: isBad, color: isBad ? '#ef4444' : (kind === 'door' ? '#fbbf24' : (kind === 'open' ? '#cbd5e1' : '#38bdf8')) };
       previewGroup.add(mesh);
       const edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(boxGeo),
@@ -270,6 +274,8 @@
         widthMm: wEff,
         heightMm,
         sillMm,
+        shape: 'rect',
+        casingMm: 0,
         swingSide: 'front',
         hingeSide: 'left'
       });
@@ -338,5 +344,34 @@
     };
   }
 
-  global.HashinOpeningDraft = { createOpeningDrafter };
+  global.HashinOpeningDraft = {
+    createOpeningDrafter,
+    checkResizeValidity: function (wall, allWalls, openings, op, nextWidthMm) {
+      if (!wall || !op) return { ok: false, reason: '개구부를 찾을 수 없습니다' };
+      const hostThick = Math.max(60, Number(wall.thicknessMm) || 120);
+      const p1 = wall.p1 || { x: 0, y: 0 }, p2 = wall.p2 || { x: 0, y: 0 };
+      const len = Math.max(1, Math.hypot((Number(p2.x) || 0) - (Number(p1.x) || 0), (Number(p2.y) || 0) - (Number(p1.y) || 0)));
+      const near = (a, b) => a && b && Math.hypot((Number(a.x) || 0) - (Number(b.x) || 0), (Number(a.y) || 0) - (Number(b.y) || 0)) <= CORNER_SNAP_TOL_MM;
+      let sc = 0, ec = 0;
+      (allWalls || []).forEach((ow) => {
+        if (!ow || ow.id === wall.id) return;
+        const hm = Math.max(hostThick, Math.max(60, Number(ow.thicknessMm) || 120)) * 0.5;
+        if (near(p1, ow.p1) || near(p1, ow.p2)) sc = Math.max(sc, hm);
+        if (near(p2, ow.p1) || near(p2, ow.p2)) ec = Math.max(ec, hm);
+      });
+      const wEff = Math.round(nextWidthMm);
+      const off = Number(op.offsetMm) || len * 0.5;
+      if (off - wEff * 0.5 < sc - 1 || off + wEff * 0.5 > len - ec + 1) {
+        return { ok: false, reason: '벽 길이 또는 코너 여유 공간을 초과합니다' };
+      }
+      const aMin = off - wEff * 0.5, aMax = off + wEff * 0.5;
+      const hit = (openings || []).some((o) => {
+        if (!o || String(o.id) === String(op.id) || String(o.wallId || '') !== String(wall.id)) return false;
+        const ow = Math.max(200, Number(o.widthMm) || 900), oo = Number(o.offsetMm) || 0;
+        return aMin < oo + ow * 0.5 - 1 && oo - ow * 0.5 < aMax - 1;
+      });
+      if (hit) return { ok: false, reason: '기존 개구부와 겹쳐 폭을 변경할 수 없습니다' };
+      return { ok: true, reason: '' };
+    }
+  };
 })(window);

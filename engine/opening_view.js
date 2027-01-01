@@ -69,7 +69,9 @@
 
     function buildOpeningMesh(op, wall, isSelected, isGhost, isPlan) {
       const basis = getWallBasis(wall);
-      const isDoor = op.kind !== 'window' && op.type !== 'window';
+      const kind = (op.kind === 'window' || op.type === 'window') ? 'window' : ((op.kind === 'open' || op.type === 'open') ? 'open' : 'door');
+      const isDoor = kind === 'door';
+      const isOpen = kind === 'open';
       const w = Math.max(200, Math.min(basis.len, Number(op.widthMm) || (isDoor ? 900 : 1200)));
       const h = Math.max(200, Number(op.heightMm) || (isDoor ? 2100 : 1200));
       const sill = isDoor ? Math.max(0, Number(op.sillMm) || 0) : Math.max(0, op.sillMm != null ? Number(op.sillMm) : 900);
@@ -88,6 +90,9 @@
       group.userData = { type: 'opening', id: op.id };
 
       if (isPlan) {
+        if (isOpen && global.HashinOpeningOpen) {
+          return global.HashinOpeningOpen.buildOpenPlanGroup(THREE, group, op, w, thick, isSelected);
+        }
         const hw = w * 0.5;
         const ht = thick * 0.5;
         const hitGeo = new THREE.PlaneGeometry(w, thick + (isDoor ? w * 0.6 : 0));
@@ -184,6 +189,9 @@
       }
 
       // 3D & Elevation view: depth-separated frame/panel/glass to eliminate Z-fighting
+      if (isOpen && global.HashinOpeningOpen) {
+        return global.HashinOpeningOpen.buildOpen3DGroup(THREE, group, op, w, h, wallThick, isSelected, isGhost);
+      }
       const edgeColor = isSelected ? 0x38bdf8 : (isDoor ? 0xfbbf24 : 0xbae6fd);
       const edgeMat = new THREE.LineBasicMaterial({
         color: edgeColor,
@@ -314,9 +322,10 @@
           labelLayer.appendChild(el);
           badgePool.set(id, el);
         }
-        const isDoor = op.kind !== 'window' && op.type !== 'window';
-        el.textContent = op.code || (isDoor ? 'D?' : 'WN?');
-        el.className = 'opening-code-badge ' + (isDoor ? 'door' : 'window') + (snap.selectedId === id ? ' selected' : '');
+        const bKind = (op.kind === 'window' || op.type === 'window') ? 'window' : ((op.kind === 'open' || op.type === 'open') ? 'open' : 'door');
+        const isDoor = bKind === 'door';
+        el.textContent = op.code || (bKind === 'window' ? 'WN?' : (bKind === 'open' ? 'OP?' : 'D?'));
+        el.className = 'opening-code-badge ' + bKind + (snap.selectedId === id ? ' selected' : '');
 
         const basis = getWallBasis(wall);
         const w = Number(op.widthMm) || (isDoor ? 900 : 1200);
@@ -425,6 +434,35 @@
       deleteSelectedOpening: () => deleteOpeningById(global.HashinState.getSnapshot().selectedId),
       flipHinge: (id) => mutateOpening(id, (o) => { o.hingeSide = o.hingeSide === 'right' ? 'left' : 'right'; }, '문 경첩 좌우 반전'),
       flipSwing: (id) => mutateOpening(id, (o) => { o.swingSide = o.swingSide === 'back' ? 'front' : 'back'; }, '문 열림 앞뒤 반전'),
+      updateOpeningDimensions: (id, patch) => {
+        const snap = global.HashinState.getSnapshot();
+        const doc = snap.doc || {};
+        const op = (doc.openings || []).find((o) => o.id === id);
+        if (!op) return false;
+        const wall = findWall(doc.walls || [], op.wallId);
+        if (!wall) return false;
+        const wallH = Math.max(200, Number(wall.heightMm) || 2400);
+        const toast = (m) => { if (global.HashinShell && global.HashinShell.showToast) global.HashinShell.showToast(m); };
+        if (patch.widthMm != null) {
+          const nw = Math.max(200, Math.min(5000, Math.round(Number(patch.widthMm))));
+          const check = global.HashinOpeningDraft && global.HashinOpeningDraft.checkResizeValidity
+            ? global.HashinOpeningDraft.checkResizeValidity(wall, doc.walls, doc.openings, op, nw)
+            : { ok: true };
+          if (!check.ok) { toast(check.reason || '폭을 변경할 수 없습니다'); return false; }
+          return mutateOpening(id, (o) => { o.widthMm = nw; }, (op.code || '개구부') + ' 폭 ' + nw + 'mm');
+        }
+        if (patch.heightMm != null) {
+          const sill = Math.max(0, Number(op.sillMm) || 0);
+          const nh = Math.max(200, Math.min(wallH - sill, Math.round(Number(patch.heightMm))));
+          return mutateOpening(id, (o) => { o.heightMm = nh; }, (op.code || '개구부') + ' 높이 ' + nh + 'mm');
+        }
+        if (patch.sillMm != null) {
+          const hCur = Math.max(200, Number(op.heightMm) || 1200);
+          const ns = Math.max(0, Math.min(Math.max(0, wallH - hCur), Math.round(Number(patch.sillMm))));
+          return mutateOpening(id, (o) => { o.sillMm = ns; }, (op.code || '개구부') + ' 턱 ' + ns + 'mm');
+        }
+        return false;
+      },
       getDebugState: () => ({
         renderedCount: openingGroup.children.length,
         visibleBadges: Array.from(badgePool.values()).filter((el) => !el.hidden).map((el) => el.textContent),

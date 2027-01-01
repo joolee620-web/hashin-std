@@ -2,9 +2,9 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.4.2';
+  const APP_VERSION = 'v0.4.3';
 
-  const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window'];
+  const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window', 'open'];
   const REF_FACES = ['inner', 'center'];
   const PROJECT_MODES = ['full', 'partial'];
   const DIM_SOURCES = ['bosch', 'manual'];
@@ -55,26 +55,33 @@
     return m ? Number(m[1]) : 0;
   }
 
+  function normOpeningKind(v) {
+    if (v === 'window') return 'window';
+    if (v === 'open') return 'open';
+    return 'door';
+  }
+
   function parseOpeningCodeNumber(code, kind) {
     if (typeof code !== 'string') return 0;
-    const re = kind === 'window' ? /^WN(\d+)$/i : /^D(\d+)$/i;
+    const k = normOpeningKind(kind);
+    const re = k === 'window' ? /^WN(\d+)$/i : (k === 'open' ? /^OP(\d+)$/i : /^D(\d+)$/i);
     const m = re.exec(code.trim());
     return m ? Number(m[1]) : 0;
   }
 
   function nextOpeningCode(openings, kind) {
-    const isWin = kind === 'window';
+    const k = normOpeningKind(kind);
     let maxNum = 0;
     if (Array.isArray(openings)) {
       for (let i = 0; i < openings.length; i += 1) {
         const o = openings[i];
-        const okind = (o && (o.kind === 'window' || o.type === 'window')) ? 'window' : 'door';
-        if ((isWin && okind !== 'window') || (!isWin && okind === 'window')) continue;
+        const okind = o ? normOpeningKind(o.kind || o.type) : 'door';
+        if (okind !== k) continue;
         const n = parseOpeningCodeNumber(o && o.code, okind);
         if (n > maxNum) maxNum = n;
       }
     }
-    return (isWin ? 'WN' : 'D') + (maxNum + 1);
+    return (k === 'window' ? 'WN' : (k === 'open' ? 'OP' : 'D')) + (maxNum + 1);
   }
 
   function nextBeamCode(beams) {
@@ -241,11 +248,16 @@
   }
 
   function normalizeOpening(o) {
-    const kind = (o.kind === 'window' || o.type === 'window') ? 'window' : 'door';
+    const kind = normOpeningKind(o.kind || o.type);
     const rawCode = toStr(o.code, '').trim();
     const validCode = kind === 'window'
       ? (/^WN\d+$/i.test(rawCode) ? ('WN' + Number(rawCode.slice(2))) : '')
-      : (/^D\d+$/i.test(rawCode) ? ('D' + Number(rawCode.slice(1))) : '');
+      : (kind === 'open'
+        ? (/^OP\d+$/i.test(rawCode) ? ('OP' + Number(rawCode.slice(2))) : '')
+        : (/^D\d+$/i.test(rawCode) ? ('D' + Number(rawCode.slice(1))) : ''));
+    const defW = kind === 'door' ? 900 : 1200;
+    const defH = kind === 'window' ? 1200 : 2100;
+    const defS = kind === 'window' ? 900 : 0;
     return {
       id: o.id,
       code: validCode,
@@ -253,9 +265,11 @@
       wallId: toStr(o.wallId, ''),
       type: OPENING_TYPES.indexOf(o.type) >= 0 ? o.type : kind,
       offsetMm: toNum(o.offsetMm, 0),
-      widthMm: toPosNum(o.widthMm, kind === 'window' ? 1200 : 900),
-      heightMm: toPosNum(o.heightMm, kind === 'window' ? 1200 : 2100),
-      sillMm: Math.max(0, toNum(o.sillMm != null ? o.sillMm : (kind === 'window' ? 900 : 0), kind === 'window' ? 900 : 0)),
+      widthMm: toPosNum(o.widthMm, defW),
+      heightMm: toPosNum(o.heightMm, defH),
+      sillMm: Math.max(0, toNum(o.sillMm != null ? o.sillMm : defS, defS)),
+      shape: 'rect',
+      casingMm: Math.max(0, toNum(o.casingMm, 0)),
       swingSide: o.swingSide === 'back' ? 'back' : 'front',
       hingeSide: o.hingeSide === 'right' ? 'right' : 'left',
       zoneIds: dedupeStrings(o.zoneIds),
@@ -408,21 +422,23 @@
     const wallIdSet = new Set(doc.walls.map((w) => w.id));
     doc.openings = dedupeById(input.openings, 'opn').map(normalizeOpening).filter((o) => !o.wallId || wallIdSet.has(o.wallId));
     const usedOp = new Set();
-    let maxD = 0, maxWN = 0;
+    let maxD = 0, maxWN = 0, maxOP = 0;
     for (let i = 0; i < doc.openings.length; i += 1) {
       const o = doc.openings[i];
       const n = parseOpeningCodeNumber(o.code, o.kind);
-      const pfx = o.kind === 'window' ? 'WN' : 'D';
+      const pfx = o.kind === 'window' ? 'WN' : (o.kind === 'open' ? 'OP' : 'D');
       if (n > 0 && !usedOp.has(pfx + n)) {
         o.code = pfx + n; usedOp.add(o.code);
         if (o.kind === 'window' && n > maxWN) maxWN = n;
-        if (o.kind !== 'window' && n > maxD) maxD = n;
+        else if (o.kind === 'open' && n > maxOP) maxOP = n;
+        else if (o.kind === 'door' && n > maxD) maxD = n;
       } else { o.code = ''; }
     }
     for (let i = 0; i < doc.openings.length; i += 1) {
       const o = doc.openings[i];
       if (!o.code) {
         if (o.kind === 'window') { maxWN += 1; o.code = 'WN' + maxWN; }
+        else if (o.kind === 'open') { maxOP += 1; o.code = 'OP' + maxOP; }
         else { maxD += 1; o.code = 'D' + maxD; }
         usedOp.add(o.code);
       }
