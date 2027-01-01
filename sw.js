@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.3.6';
+const CACHE_NAME = 'hashin-std-v0.3.7';
 
 const CORE_ASSETS = [
   './',
@@ -6,6 +6,7 @@ const CORE_ASSETS = [
   './manifest.webmanifest',
   './icon.svg',
   './css/base.css',
+  './css/draft_bars.css',
   './vendor/three.min.js',
   './core/schema.js',
   './core/state.js',
@@ -26,6 +27,7 @@ const CORE_ASSETS = [
   './ui/menu.js',
   './ui/column_ui.js',
   './ui/beam_ui.js',
+  './ui/height_chip.js',
   './ui/shell.js',
   './dev/quick_size_test.js' // removable test script
 ];

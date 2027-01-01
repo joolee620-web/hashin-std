@@ -9,6 +9,8 @@
   const KEY_FULLSCREEN = STORAGE_PREFIX + 'fullscreen';
   const KEY_WALL_THICKNESS = STORAGE_PREFIX + 'wall_thickness';
   const KEY_CENTERLINE = STORAGE_PREFIX + 'centerline';
+  const KEY_WALL_HEIGHT = STORAGE_PREFIX + 'wall_height';
+  const KEY_COLUMN_HEIGHT = STORAGE_PREFIX + 'column_height';
 
   function readRaw(key) {
     try { return global.localStorage.getItem(key); } catch (err) { return null; }
@@ -81,6 +83,25 @@
     return readRaw(KEY_CENTERLINE) === '1';
   }
 
+  function saveWallHeight(mm) {
+    const n = Math.max(300, Math.min(10000, Math.round(Number(mm) || 2400)));
+    writeRaw(KEY_WALL_HEIGHT, String(n));
+    return n;
+  }
+  function loadWallHeight() {
+    const v = Number(readRaw(KEY_WALL_HEIGHT));
+    return Number.isFinite(v) && v >= 300 && v <= 10000 ? Math.round(v) : 2400;
+  }
+  function saveColumnHeight(mm) {
+    const n = Math.max(300, Math.min(10000, Math.round(Number(mm) || 2400)));
+    writeRaw(KEY_COLUMN_HEIGHT, String(n));
+    return n;
+  }
+  function loadColumnHeight() {
+    const v = Number(readRaw(KEY_COLUMN_HEIGHT));
+    return Number.isFinite(v) && v >= 300 && v <= 10000 ? Math.round(v) : 2400;
+  }
+
   function clearAll() {
     try {
       const toRemove = [];
@@ -93,6 +114,7 @@
       removeRaw(KEY_DOC); removeRaw(KEY_VIEW); removeRaw(KEY_APP_MODE);
       removeRaw(KEY_GRID); removeRaw(KEY_FULLSCREEN);
       removeRaw(KEY_WALL_THICKNESS); removeRaw(KEY_CENTERLINE);
+      removeRaw(KEY_WALL_HEIGHT); removeRaw(KEY_COLUMN_HEIGHT);
     }
   }
 
@@ -121,10 +143,11 @@
 
   global.HashinStorage = {
     STORAGE_PREFIX, KEY_DOC, KEY_VIEW, KEY_APP_MODE, KEY_GRID, KEY_FULLSCREEN,
-    KEY_WALL_THICKNESS, KEY_CENTERLINE,
+    KEY_WALL_THICKNESS, KEY_CENTERLINE, KEY_WALL_HEIGHT, KEY_COLUMN_HEIGHT,
     saveDocument, loadDocument, saveViewMode, loadViewMode,
     saveAppMode, loadAppMode, saveGridVisible, loadGridVisible,
     saveFullscreenPref, loadFullscreenPref, saveWallThickness, loadWallThickness,
-    saveCenterlineVisible, loadCenterlineVisible, clearAll, exportJsonFile, parseJsonText
+    saveCenterlineVisible, loadCenterlineVisible, saveWallHeight, loadWallHeight,
+    saveColumnHeight, loadColumnHeight, clearAll, exportJsonFile, parseJsonText
   };
 })(window);

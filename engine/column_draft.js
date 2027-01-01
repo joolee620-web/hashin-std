@@ -18,6 +18,7 @@
 
     let widthMm = 400;
     let depthMm = 400;
+    let heightMm = global.HashinStorage ? global.HashinStorage.loadColumnHeight() : 2400;
     let lastPreview = null;
 
     function isActive() {
@@ -214,7 +215,7 @@
         y: snapPt.y,
         widthMm: widthMm,
         depthMm: depthMm,
-        heightMm: ceilingH,
+        heightMm: heightMm,
         rotationDeg: snapPt.rotationDeg,
         snapType: snapPt.snapType,
         zoneIds: [],
@@ -234,6 +235,14 @@
       const rawHit = interact.raycastFloorMm(clientX, clientY);
       if (!rawHit) return false;
       return commitAtSnap(computeSnap(rawHit));
+    }
+
+    function setHeightMm(mm) {
+      const n = Math.max(300, Math.min(10000, Math.round(Number(mm) || 2400)));
+      heightMm = n;
+      if (global.HashinStorage) global.HashinStorage.saveColumnHeight(n);
+      if (lastPreview) renderPreview(lastPreview);
+      return n;
     }
 
     function setSizeMm(w, d) {
@@ -262,6 +271,8 @@
       handleHover: handleHover,
       handleTap: handleTap,
       setSizeMm: setSizeMm,
+      setHeightMm: setHeightMm,
+      getHeightMm: () => heightMm,
       getSizeMm: () => ({ widthMm: widthMm, depthMm: depthMm }),
       computeSnap: computeSnap,
       commitAtSnap: commitAtSnap,

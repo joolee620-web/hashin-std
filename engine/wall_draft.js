@@ -24,6 +24,7 @@
     let previewEnd = null;
     let lastDir = { x: 1, y: 0 };
     let wallThicknessMm = global.HashinStorage ? global.HashinStorage.loadWallThickness() : global.HashinGeometry.DEFAULT_WALL_THICKNESS_MM;
+    let wallHeightMm = global.HashinStorage ? global.HashinStorage.loadWallHeight() : 2400;
     let snapInfo = { type: 'free', angleDeg: 0, lengthMm: 0 };
 
     function isWallToolActive() {
@@ -191,7 +192,7 @@
           p1: startPt,
           p2: previewEnd,
           thicknessMm: wallThicknessMm,
-          heightMm: ceilingH
+          heightMm: wallHeightMm
         };
         const previewMesh = global.HashinGeometry.createWallMesh(THREE, previewWall, {
           isPreview: true,
@@ -241,7 +242,7 @@
         p1: { x: Math.round(startPt.x), y: Math.round(startPt.y) },
         p2: p2,
         thicknessMm: wallThicknessMm,
-        heightMm: ceilingH,
+        heightMm: wallHeightMm,
         referenceFace: 'inner',
         zoneIds: [],
         dirtySync: false
@@ -370,6 +371,14 @@
       commitLengthMm(Number(detail.mm));
     }
 
+    function setHeightMm(mm) {
+      const n = Math.max(300, Math.min(10000, Math.round(Number(mm) || 2400)));
+      wallHeightMm = n;
+      if (global.HashinStorage) global.HashinStorage.saveWallHeight(n);
+      if (startPt && previewEnd) renderDraftPreview();
+      return n;
+    }
+
     function setThicknessMm(mm) {
       const n = Math.max(10, Math.min(1000, Math.round(Number(mm) || 120)));
       wallThicknessMm = n;
@@ -401,6 +410,8 @@
       handleTap: handleTap,
       commitLengthMm: commitLengthMm,
       setThicknessMm: setThicknessMm,
+      setHeightMm: setHeightMm,
+      getHeightMm: () => wallHeightMm,
       getThicknessMm: () => wallThicknessMm,
       endChain: endChain,
       refresh: renderOverlay,

@@ -8,6 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/draft_bars.css">
 </head>
 <body>
   <div id="app" class="app-root" data-app-mode="measure">
@@ -17,7 +18,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.3.6</span>
+          <span class="brand-ver">v0.3.7</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -101,6 +102,7 @@
         <button type="button" id="wallFaceBackBtn" class="elev-face-btn" data-face="back" aria-pressed="false">뒤</button>
       </div>
       <button type="button" id="wallElevJumpBtn" class="elev-action-btn" hidden>입면</button>
+      <div class="height-chip-wrap"><button type="button" id="wallSelHeightBtn" class="hud-chip-btn" aria-expanded="false" aria-controls="wallSelHeightPopover">높이 2400</button><div id="wallSelHeightPopover" class="height-popover down" hidden aria-label="선택 벽 높이"><div class="height-presets"><button type="button" class="height-preset-btn" data-h="2200">2200</button><button type="button" class="height-preset-btn" data-h="2300">2300</button><button type="button" class="height-preset-btn active" data-h="2400">2400</button><button type="button" class="height-preset-btn" data-h="2600">2600</button><button type="button" class="height-preset-btn" data-h="2800">2800</button></div><label class="height-manual-row" for="wallSelHeightInput">직접<input type="text" id="wallSelHeightInput" class="cad-inline-input height-manual-input" value="2400" aria-label="선택 벽 높이 직접 입력 (mm)"></label></div></div>
       <button type="button" id="wallDeleteBtn" class="elev-action-btn danger" aria-label="선택 벽 삭제">삭제</button>
     </div>
     <div id="wallElevHint" class="wall-elev-hint" hidden>벽 선택 시 개별 입면</div>
@@ -108,12 +110,14 @@
       <span id="colSelCode" class="wall-elev-code">C1</span>
       <span class="wall-elev-sep" aria-hidden="true">·</span>
       <span id="colSelDim" class="col-sel-dim">400×400</span>
+      <div class="height-chip-wrap"><button type="button" id="colSelHeightBtn" class="hud-chip-btn" aria-expanded="false" aria-controls="colSelHeightPopover">높이 2400</button><div id="colSelHeightPopover" class="height-popover down" hidden aria-label="선택 기둥 높이"><div class="height-presets"><button type="button" class="height-preset-btn" data-h="2200">2200</button><button type="button" class="height-preset-btn" data-h="2300">2300</button><button type="button" class="height-preset-btn active" data-h="2400">2400</button><button type="button" class="height-preset-btn" data-h="2600">2600</button><button type="button" class="height-preset-btn" data-h="2800">2800</button></div><label class="height-manual-row" for="colSelHeightInput">직접<input type="text" id="colSelHeightInput" class="cad-inline-input height-manual-input" value="2400" aria-label="선택 기둥 높이 직접 입력 (mm)"></label></div></div>
       <button type="button" id="colDeleteBtn" class="elev-action-btn danger" aria-label="선택 기둥 삭제">삭제</button>
     </div>
     <div id="beamSelectHud" class="col-select-hud" hidden aria-label="선택 보 제어">
       <span id="beamSelCode" class="wall-elev-code">B1</span>
       <span class="wall-elev-sep" aria-hidden="true">·</span>
       <span id="beamSelDim" class="col-sel-dim">200×400 (하단 2,000)</span>
+      <div class="height-chip-wrap"><button type="button" id="beamSelLenBtn" class="hud-chip-btn" aria-expanded="false" aria-controls="beamSelLenPopover">길이</button><div id="beamSelLenPopover" class="height-popover down" hidden aria-label="선택 보 길이"><label class="height-manual-row" for="beamSelLenInput">길이(mm)<input type="text" id="beamSelLenInput" class="cad-inline-input height-manual-input" value="" aria-label="선택 보 길이 입력 (mm)"></label></div></div>
       <button type="button" id="beamDeleteBtn" class="elev-action-btn danger" aria-label="선택 보 삭제">삭제</button>
     </div>
     <div id="wallDimPill" class="wall-dim-pill" hidden aria-live="polite"></div>
@@ -133,6 +137,7 @@
           </label>
         </div>
       </div>
+      <div class="height-chip-wrap"><button type="button" id="wallHeightBtn" class="wall-bar-btn" aria-expanded="false" aria-controls="wallHeightPopover">높이 2400</button><div id="wallHeightPopover" class="height-popover" hidden aria-label="벽 높이"><div class="height-presets"><button type="button" class="height-preset-btn" data-h="2200">2200</button><button type="button" class="height-preset-btn" data-h="2300">2300</button><button type="button" class="height-preset-btn active" data-h="2400">2400</button><button type="button" class="height-preset-btn" data-h="2600">2600</button><button type="button" class="height-preset-btn" data-h="2800">2800</button></div><label class="height-manual-row" for="wallHeightInput">직접<input type="text" id="wallHeightInput" class="cad-inline-input height-manual-input" value="2400" aria-label="벽 높이 직접 입력 (mm)"></label></div></div>
       <label class="wall-len-wrap" for="wallLengthInput">길이
         <input type="text" id="wallLengthInput" class="cad-inline-input wall-len-input" placeholder="mm" aria-label="벽 길이 (mm)">
       </label>
@@ -165,6 +170,7 @@
           </div>
         </div>
       </div>
+      <div class="height-chip-wrap"><button type="button" id="colHeightBtn" class="wall-bar-btn" aria-expanded="false" aria-controls="colHeightPopover">높이 2400</button><div id="colHeightPopover" class="height-popover" hidden aria-label="기둥 높이"><div class="height-presets"><button type="button" class="height-preset-btn" data-h="2200">2200</button><button type="button" class="height-preset-btn" data-h="2300">2300</button><button type="button" class="height-preset-btn active" data-h="2400">2400</button><button type="button" class="height-preset-btn" data-h="2600">2600</button><button type="button" class="height-preset-btn" data-h="2800">2800</button></div><label class="height-manual-row" for="colHeightInput">직접<input type="text" id="colHeightInput" class="cad-inline-input height-manual-input" value="2400" aria-label="기둥 높이 직접 입력 (mm)"></label></div></div>
       </span>
       <span id="beamControlsGroup" class="struct-controls-group" hidden>
         <div class="col-size-wrap">
@@ -194,6 +200,7 @@
           </div>
         </div>
         <span id="beamBottomInfo" class="beam-bottom-chip" aria-live="polite">하단 2,000</span>
+        <label class="beam-len-wrap" for="beamLengthInput">길이<input type="text" id="beamLengthInput" class="cad-inline-input beam-len-input" placeholder="mm" aria-label="보 길이 (mm)"></label>
       </span>
       <button type="button" id="colUndoBtn" class="wall-bar-btn">되돌리기</button>
       <button type="button" id="colCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="기둥 배치 종료" title="기둥 배치 종료">×</button>
@@ -236,8 +243,9 @@
   <script src="./ui/menu.js"></script>
   <script src="./ui/column_ui.js"></script>
   <script src="./ui/beam_ui.js"></script>
+  <script src="./ui/height_chip.js"></script>
   <script src="./ui/shell.js"></script>
   <!-- Removable test script -->
-  <script src="./dev/quick_size_test.js?v=0.3.6"></script>
+  <script src="./dev/quick_size_test.js?v=0.3.7"></script>
 </body>
 </html>

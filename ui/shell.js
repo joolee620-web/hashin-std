@@ -122,7 +122,7 @@
     let interact = null;
     let wallDrafter = null;
     let wallLabels = null;
-    let columnView = null, columnDrafter = null, columnUI = null, beamView = null, beamDrafter = null, beamUI = null;
+    let columnView = null, columnDrafter = null, columnUI = null, beamView = null, beamDrafter = null, beamUI = null, heightUI = null;
 
     try {
       world = global.HashinWorld.createWorld(viewport);
@@ -189,6 +189,7 @@
       interact.setDraftHandler(useBeam ? beamDrafter : (tool === 'column' ? columnDrafter : wallDrafter));
     }
     if (global.HashinColumnUI) columnUI = global.HashinColumnUI.bindColumnUI({ columnDrafter, columnView, showToast });
+    if (global.HashinHeightChip) heightUI = global.HashinHeightChip.bindAll({ wallDrafter, columnDrafter, beamDrafter, wallLabels, columnView, beamView, showToast });
     if (global.HashinBeamUI) beamUI = global.HashinBeamUI.bindBeamUI({ beamDrafter, beamView, showToast, onSubModeChange: () => { syncDraftHandler(global.HashinState.getSnapshot().activeTool); if (interact) interact.syncCursor(); } });
     const snap0 = global.HashinState.getSnapshot();
     syncDraftHandler(snap0.activeTool);
@@ -313,7 +314,8 @@
         if (wallLabels) { wallLabels.applyElevation(); wallLabels.sync(); }
         if (columnView) columnView.sync(); if (beamView) beamView.sync();
         if (columnUI) columnUI.updateSelectHud(); if (beamUI) beamUI.updateSelectHud();
-        updateWallElevHud();
+        if (heightUI) heightUI.syncSelectedHUDs();
+    updateWallElevHud();
       });
     });
 
@@ -444,6 +446,7 @@
         if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation') wallLabels.applyElevation(); }
         if (columnView) columnView.sync(); if (beamView) beamView.sync();
         if (columnUI) { columnUI.updateBar(snapshot); columnUI.updateSelectHud(snapshot); } if (beamUI) { beamUI.syncDimsUI(); beamUI.updateSelectHud(snapshot); }
+        if (heightUI) { if (reason === 'reset') heightUI.syncReset(); heightUI.syncSelectedHUDs(); }
         updateWallElevHud(snapshot);
       }
       if (reason === 'view') {
@@ -454,6 +457,7 @@
         updateWallElevHud(snapshot);
       }
       if (reason === 'selection' || reason === 'wallFace' || reason === 'ghost') {
+        if (heightUI) heightUI.syncSelectedHUDs();
         if (reason === 'ghost') syncGhostUI(snapshot.ghostMode);
         if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation' && reason !== 'ghost') wallLabels.applyElevation(); }
         if (columnView) columnView.sync(); if (beamView) beamView.sync();
