@@ -441,7 +441,7 @@
       if (reason === 'doc' || reason === 'import' || reason === 'reset' || reason === 'undo' || reason === 'redo' || reason === 'restore') {
         if (!world.isFallback) global.HashinGeometry.syncDocument(world, snapshot.doc);
         if (reason !== 'reset' && reason !== 'restore') global.HashinStorage.saveDocument(snapshot.doc);
-        if (reason === 'reset') { if (wallDrafter) { wallDrafter.setThicknessMm(120); wallDrafter.endChain(true); } if (columnDrafter) columnDrafter.clearPreview(); syncThickUI(120); syncGhostUI(false); }
+        if (reason === 'reset') { if (wallDrafter) { wallDrafter.setThicknessMm(120); wallDrafter.endChain(true); } if (columnDrafter) columnDrafter.clearPreview(); if (beamDrafter) beamDrafter.endChain(); syncThickUI(120); syncGhostUI(false); }
         updateWallDraftBar(snapshot.appMode, snapshot.activeTool, wallDrafter);
         if (wallLabels) { wallLabels.sync(); if (snapshot.viewMode === 'elevation') wallLabels.applyElevation(); }
         if (columnView) columnView.sync(); if (beamView) beamView.sync();
@@ -465,6 +465,7 @@
         updateWallElevHud(snapshot);
       }
       if (reason === 'tool' || reason === 'appMode') {
+        if (snapshot.activeTool !== 'column' || snapshot.appMode !== 'measure') { if (columnDrafter) columnDrafter.clearPreview(); if (beamDrafter) beamDrafter.endChain(); }
         syncDraftHandler(snapshot.activeTool);
         updateAppModeUI(snapshot.appMode, snapshot.activeTool, wallDrafter);
         if (columnUI) columnUI.updateBar(snapshot);

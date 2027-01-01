@@ -30,7 +30,9 @@
       if (global.HashinGeometry && typeof global.HashinGeometry.clearGroup === 'function') {
         global.HashinGeometry.clearGroup(previewGroup);
       }
+      previewGroup.visible = false;
       lastPreview = null;
+      world.scheduleRender();
     }
 
     function collectCornerNodes(walls) {

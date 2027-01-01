@@ -70,14 +70,20 @@
       return panMode;
     }
 
-    function raycastFloorMm(clientX, clientY) {
+    function raycastPlaneZ(clientX, clientY, zMm) {
       const rect = dom.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, world.getActiveCamera());
+      const zVal = Number(zMm) || 0;
+      const plane = zVal === 0 ? floorPlane : new THREE.Plane(new THREE.Vector3(0, 0, 1), -zVal);
       const hit = new THREE.Vector3();
-      return raycaster.ray.intersectPlane(floorPlane, hit) ? hit : null;
+      return raycaster.ray.intersectPlane(plane, hit) ? hit : null;
+    }
+
+    function raycastFloorMm(clientX, clientY) {
+      return raycastPlaneZ(clientX, clientY, 0);
     }
 
     function shouldPan(e) {
@@ -118,6 +124,7 @@
         }
       } else if (activePointers.size === 2) {
         mode = 'pinch-pan';
+        if (draftHandler && typeof draftHandler.clearPreview === 'function') draftHandler.clearPreview();
         const metrics = getTouchMetrics();
         if (metrics) {
           lastPinchDist = metrics.dist;
@@ -242,6 +249,7 @@
 
     return {
       raycastFloorMm: raycastFloorMm,
+      raycastPlaneZ: raycastPlaneZ,
       setDraftHandler: setDraftHandler,
       setSelectHandler: setSelectHandler,
       setPanMode: setPanMode,

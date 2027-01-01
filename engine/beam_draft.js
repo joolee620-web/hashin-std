@@ -44,6 +44,41 @@
       if (global.HashinGeometry && typeof global.HashinGeometry.clearGroup === 'function') {
         global.HashinGeometry.clearGroup(previewGroup);
       }
+      previewGroup.visible = false;
+      world.scheduleRender();
+    }
+
+    function getCeilingMm() {
+      const doc = global.HashinState.getSnapshot().doc;
+      ceilingMm = Number(doc && doc.project && doc.project.ceilingHeightMm) || ceilingMm || 2400;
+      return ceilingMm;
+    }
+
+    function pickBeamPoint(clientX, clientY) {
+      const ceilZ = getCeilingMm();
+      const rect = world.domElement.getBoundingClientRect();
+      if (rect.width && rect.height && world.entityGroup && world.entityGroup.children.length) {
+        const ndc = new THREE.Vector2(
+          ((clientX - rect.left) / rect.width) * 2 - 1,
+          -((clientY - rect.top) / rect.height) * 2 + 1
+        );
+        const rc = new THREE.Raycaster();
+        rc.setFromCamera(ndc, world.getActiveCamera());
+        const hits = rc.intersectObjects(world.entityGroup.children, true);
+        for (let i = 0; i < hits.length; i += 1) {
+          let obj = hits[i].object;
+          while (obj) {
+            if (obj.userData && obj.userData.type === 'wall' && hits[i].point) {
+              return { x: hits[i].point.x, y: hits[i].point.y, source: 'wall-mesh' };
+            }
+            obj = obj.parent;
+          }
+        }
+      }
+      const planeHit = interact.raycastPlaneZ
+        ? interact.raycastPlaneZ(clientX, clientY, ceilZ)
+        : interact.raycastFloorMm(clientX, clientY);
+      return planeHit ? { x: planeHit.x, y: planeHit.y, source: 'ceiling-plane' } : null;
     }
 
     function snapPoint(raw, anchor) {
@@ -115,10 +150,31 @@
       return { x: Math.round(x), y: Math.round(y), snapType: 'free' };
     }
 
+    function renderHoverMarker(pt) {
+      clearPreview();
+      if (!pt) return;
+      const ceilZ = getCeilingMm();
+      previewGroup.visible = true;
+      const ringGeo = new THREE.RingGeometry(55, 85, 24);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.set(pt.x, pt.y, ceilZ + 12);
+      ring.renderOrder = 81;
+      previewGroup.add(ring);
+      const dotGeo = new THREE.SphereGeometry(28, 10, 10);
+      const dotMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false });
+      const dot = new THREE.Mesh(dotGeo, dotMat);
+      dot.position.set(pt.x, pt.y, ceilZ + 12);
+      dot.renderOrder = 82;
+      previewGroup.add(dot);
+      world.scheduleRender();
+    }
+
     function renderPreview(p1, p2) {
       clearPreview();
       if (!p1) return;
-      const ceilZ = ceilingMm;
+      previewGroup.visible = true;
+      const ceilZ = getCeilingMm();
       const botZ = Math.max(0, ceilZ - depthMm);
       const actualH = Math.max(50, ceilZ - botZ);
 
@@ -202,17 +258,21 @@
     }
 
     function handleHover(clientX, clientY) {
-      if (!isActive() || !startPt) return;
-      const hit = interact.raycastFloorMm(clientX, clientY);
+      if (!isActive()) return;
+      const hit = pickBeamPoint(clientX, clientY);
       if (!hit) return;
       const pt = snapPoint({ x: hit.x, y: hit.y }, startPt);
+      if (!startPt) {
+        renderHoverMarker(pt);
+        return;
+      }
       lastEndPt = pt;
       renderPreview(startPt, pt);
     }
 
     function handleTap(clientX, clientY) {
       if (!isActive()) return;
-      const hit = interact.raycastFloorMm(clientX, clientY);
+      const hit = pickBeamPoint(clientX, clientY);
       if (!hit) return;
       const pt = snapPoint({ x: hit.x, y: hit.y }, startPt);
       if (!startPt) {
@@ -310,7 +370,9 @@
       getDims: getDims,
       endChain: endChain,
       clearPreview: clearPreview,
-      refresh: () => { if (startPt) renderPreview(startPt, lastEndPt); },
+      pickBeamPoint: pickBeamPoint,
+      isPreviewVisible: () => Boolean(previewGroup.visible && previewGroup.children.length > 0),
+      refresh: () => { if (!isActive()) clearPreview(); else if (startPt) renderPreview(startPt, lastEndPt); },
       dispose: () => {
         global.removeEventListener('hashin:measure', onMeasureEvent);
         global.removeEventListener('keydown', onKeyDown);

@@ -156,3 +156,15 @@
     bottom: calc(148px + var(--safe-bottom));
   }
 }
+
+@media (max-width: 1280px) {
+  .wall-draft-bar,
+  .column-draft-bar {
+    bottom: calc(96px + var(--safe-bottom));
+  }
+  .toast {
+    bottom: calc(146px + var(--safe-bottom));
+  }
+}
+
+@media (max-width: 600px) { .toast { bottom: calc(184px + var(--safe-bottom)); } }
