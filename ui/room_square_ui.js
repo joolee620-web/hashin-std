@@ -7,6 +7,7 @@
   let refWallId = null;
   let targetWallId = null;
   let anchorEndOverride = null;
+  let rafId = 0;
 
   function injectStyles() {
     if (document.getElementById('roomSquareStyles')) return;
@@ -32,7 +33,7 @@
       '.rsq-btn{height:29px;padding:0 6px;border-radius:7px;border:1px solid rgba(148,163,184,.32);background:rgba(30,41,59,.85);color:#cbd5e1;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}',
       '.rsq-btn.primary{color:#f0f9ff;background:rgba(14,116,144,.78);border-color:rgba(56,189,248,.85);font-weight:700;}',
       '.rsq-btn:disabled{opacity:.4;cursor:not-allowed;}',
-      '.rsq-overlay{position:fixed;inset:0;z-index:12;pointer-events:none;}',
+      '.rsq-overlay{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:12;pointer-events:none;overflow:visible;}',
       '.rsq-overlay[hidden]{display:none;}'
     ].join('');
     document.head.appendChild(style);
@@ -70,6 +71,13 @@
 
   function renderHighlightOverlay() {
     const svg = ensureOverlay();
+    const vw = global.innerWidth || 0;
+    const vh = global.innerHeight || 0;
+    if (vw > 0 && vh > 0) {
+      svg.setAttribute('width', String(vw));
+      svg.setAttribute('height', String(vh));
+      svg.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
+    }
     if (!pickActive || (!refWallId && !targetWallId)) {
       svg.setAttribute('hidden', '');
       svg.innerHTML = '';
@@ -175,7 +183,22 @@
     renderHighlightOverlay();
   }
 
+  function stopOverlayLoop() {
+    if (rafId) { global.cancelAnimationFrame(rafId); rafId = 0; }
+  }
+
+  function startOverlayLoop() {
+    if (rafId) return;
+    function tick() {
+      if (!pickActive) { rafId = 0; return; }
+      renderHighlightOverlay();
+      rafId = global.requestAnimationFrame(tick);
+    }
+    rafId = global.requestAnimationFrame(tick);
+  }
+
   function closeModal() {
+    stopOverlayLoop();
     pickActive = false;
     refWallId = null;
     targetWallId = null;
@@ -321,6 +344,7 @@
     renderPanel();
     positionPanelBesideRail();
     syncRailBtnState();
+    startOverlayLoop();
   }
 
   function ensureRailButton() {
@@ -391,7 +415,18 @@
       const wid = badgeId || pickWallAtClient(e.clientX, e.clientY);
       if (wid) {
         suppressNextClick = true;
-        global.setTimeout(() => { suppressNextClick = false; }, 120);
+        global.setTimeout(() => { suppressNextClick = false; }, 180);
+        const world = global.HashinApp && global.HashinApp.world;
+        const dom = world && world.renderer && world.renderer.domElement;
+        if (dom && e.target === dom) {
+          try {
+            dom.dispatchEvent(new PointerEvent('pointercancel', {
+              pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY,
+              pointerType: e.pointerType || 'touch', bubbles: false, cancelable: false
+            }));
+          } catch (_) {}
+          try { if (dom.releasePointerCapture) dom.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
         e.stopPropagation();
         e.preventDefault();
         handleWallPick(wid);
@@ -415,6 +450,7 @@
     if (global.HashinState && global.HashinState.subscribe) {
       global.HashinState.subscribe((snap, reason) => {
         if (reason === 'appMode') ensureRailButton();
+        if (pickActive && (reason === 'tool' || reason === 'reset')) { closeModal(); return; }
         if (pickActive && reason === 'selection' && snap.selectedId) {
           global.setTimeout(() => {
             if (pickActive && global.HashinState.getSnapshot().selectedId) {

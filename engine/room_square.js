@@ -83,6 +83,14 @@
     } else if (bridge2 && !bridge1) {
       anchorEnd = tgtAtRefP2;
       bridgeWall = bridge2;
+    } else if (bridge1 && bridge2) {
+      const m1y = (Number(ref.p1.y) + Number(tgt[tgtAtRefP1].y)) * 0.5;
+      const m2y = (Number(ref.p2.y) + Number(tgt[tgtAtRefP2].y)) * 0.5;
+      const m1x = (Number(ref.p1.x) + Number(tgt[tgtAtRefP1].x)) * 0.5;
+      const m2x = (Number(ref.p2.x) + Number(tgt[tgtAtRefP2].x)) * 0.5;
+      const pick1 = m1y > m2y + 1 || (Math.abs(m1y - m2y) <= 1 && m1x <= m2x);
+      anchorEnd = pick1 ? tgtAtRefP1 : tgtAtRefP2;
+      bridgeWall = pick1 ? bridge1 : bridge2;
     } else {
       anchorEnd = tgtAtRefP1;
       bridgeWall = bridge1 || null;
