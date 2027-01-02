@@ -20,6 +20,7 @@
     const lengthInput = document.getElementById('wallLengthInput');
 
     let startPt = null;
+    let dimMode = 'inner'; // 'inner' (내경, default for laser) | 'center' (중심선)
     let chainOrigin = null;
     let previewEnd = null;
     let lastDir = { x: 1, y: 0 };
@@ -297,10 +298,11 @@
     }
 
     function commitLengthMm(mm) {
-      const length = Math.round(Number(mm));
-      if (!isWallToolActive() || !startPt || !Number.isFinite(length) || length < MIN_WALL_MM) {
+      const inputMm = Math.round(Number(mm));
+      if (!isWallToolActive() || !startPt || !Number.isFinite(inputMm) || inputMm < MIN_WALL_MM) {
         return false;
       }
+      const centerLen = dimMode === 'inner' ? (inputMm + Math.round(wallThicknessMm)) : inputMm;
       let dir = lastDir;
       if (previewEnd) {
         const dx = previewEnd.x - startPt.x;
@@ -310,10 +312,16 @@
       }
       dir = lockOrthoDir(dir);
       const target = {
-        x: Math.round(startPt.x + dir.x * length),
-        y: Math.round(startPt.y + dir.y * length)
+        x: Math.round(startPt.x + dir.x * centerLen),
+        y: Math.round(startPt.y + dir.y * centerLen)
       };
       return commitWallTo(target);
+    }
+
+    function setDimMode(mode) {
+      dimMode = mode === 'center' ? 'center' : 'inner';
+      renderOverlay();
+      return dimMode;
     }
 
     function handleHover(clientX, clientY) {
@@ -418,6 +426,10 @@
       }
     }
 
+    function onDimModeEvent(e) {
+      if (e && e.detail && e.detail.mode) setDimMode(e.detail.mode);
+    }
+    global.addEventListener('hashin:wall-dim-mode', onDimModeEvent);
     global.addEventListener('hashin:measure', onMeasureEvent);
     global.addEventListener('keydown', onKeyDown);
 
@@ -427,6 +439,8 @@
       handleHover: handleHover,
       handleTap: handleTap,
       commitLengthMm: commitLengthMm,
+      getDimMode: () => dimMode,
+      setDimMode: setDimMode,
       setThicknessMm: setThicknessMm,
       setHeightMm: setHeightMm,
       getHeightMm: () => wallHeightMm,
@@ -435,6 +449,7 @@
       refresh: renderOverlay,
       getDebugState: () => ({ startPt, chainOrigin, previewEnd, snapInfo }),
       dispose: function () {
+        global.removeEventListener('hashin:wall-dim-mode', onDimModeEvent);
         global.removeEventListener('hashin:measure', onMeasureEvent);
         global.removeEventListener('keydown', onKeyDown);
         clearOverlay();

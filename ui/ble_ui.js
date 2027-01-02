@@ -154,10 +154,16 @@
     }
 
     // 3. Dispatch canonical hashin:measure event for wall_draft.js / beam_draft.js
+    const snap = global.HashinState && typeof global.HashinState.getSnapshot === 'function'
+      ? global.HashinState.getSnapshot() : null;
+    const isWall = Boolean(snap && snap.activeTool === 'wall');
+    const modeLabel = isWall
+      ? (global.__hashinWallDimMode === 'center' ? ' · 중심선' : ' · 내경')
+      : '';
     global.dispatchEvent(new CustomEvent('hashin:measure', {
       detail: { mm: val, distanceMm: val, source: 'bosch' }
     }));
-    showToast('보쉬 측정: ' + fmtMm(val));
+    showToast('보쉬 측정: ' + fmtMm(val) + modeLabel);
     return true;
   }
 
@@ -208,11 +214,55 @@
     }
   }
 
+  function syncDraftBarOffset() {
+    const ids = ['wallDraftBar', 'columnDraftBar', 'openingDraftBar', 'dimDraftBar', 'mepDraftBar'];
+    const anyVisible = ids.some((id) => {
+      const el = document.getElementById(id);
+      return Boolean(el && !el.hidden);
+    });
+    document.body.classList.toggle('has-draft-bar', anyVisible);
+  }
+
+  function observeDraftBars() {
+    syncDraftBarOffset();
+    if (typeof MutationObserver !== 'function') return;
+    const ids = ['wallDraftBar', 'columnDraftBar', 'openingDraftBar', 'dimDraftBar', 'mepDraftBar'];
+    const obs = new MutationObserver(syncDraftBarOffset);
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) obs.observe(el, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+    });
+  }
+
+  function bindWallDimModeToggle() {
+    const btn = document.getElementById('wallDimModeBtn');
+    if (!btn || btn._hsBound) return;
+    btn._hsBound = true;
+    function applyBtn(mode) {
+      const isInner = mode !== 'center';
+      btn.textContent = isInner ? '내경' : '중심선';
+      btn.classList.toggle('is-inner', isInner);
+      btn.setAttribute('aria-pressed', isInner ? 'true' : 'false');
+    }
+    global.__hashinWallDimMode = 'inner';
+    applyBtn('inner');
+    btn.addEventListener('click', () => {
+      const cur = btn.classList.contains('is-inner') ? 'inner' : 'center';
+      const next = cur === 'inner' ? 'center' : 'inner';
+      global.__hashinWallDimMode = next;
+      global.dispatchEvent(new CustomEvent('hashin:wall-dim-mode', { detail: { mode: next } }));
+      applyBtn(next);
+      showToast(next === 'inner' ? '내경 기준 입력' : '중심선 기준 입력');
+    });
+  }
+
   function init() {
     ensureDiagBox();
     renderDiagBox();
     trackWallEditFocus();
     hookBleGlobals();
+    observeDraftBars();
+    bindWallDimModeToggle();
   }
 
   global.HashinBleUI = {
