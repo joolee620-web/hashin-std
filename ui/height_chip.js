@@ -5,6 +5,8 @@
   const HEIGHT_MAX = 10000;
   const LEN_MIN = 100;
   const LEN_MAX = 50000;
+  const THICK_MIN = 30;
+  const THICK_MAX = 600;
 
   function fmtLen(mm) {
     return Math.round(Number(mm) || 0).toLocaleString('en-US');
@@ -23,9 +25,9 @@
 
     function sync(mm) {
       const val = Math.round(Number(mm) || 2400);
-      btn.textContent = (opts.prefix || '높이 ') + val;
+      btn.textContent = typeof opts.formatLabel === 'function' ? opts.formatLabel(val) : ((opts.prefix || '높이 ') + val);
       if (input && document.activeElement !== input) input.value = String(val);
-      pop.querySelectorAll('.height-preset-btn').forEach((b) => {
+      pop.querySelectorAll('.height-preset-btn[data-h]').forEach((b) => {
         b.classList.toggle('active', Number(b.dataset.h) === val);
       });
     }
@@ -38,7 +40,7 @@
       btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
     pop.addEventListener('click', (e) => e.stopPropagation());
-    pop.querySelectorAll('.height-preset-btn').forEach((b) => {
+    pop.querySelectorAll('.height-preset-btn[data-h]').forEach((b) => {
       b.addEventListener('click', () => {
         const v = Number(b.dataset.h);
         const applied = opts.onChange(v);
@@ -76,6 +78,20 @@
     return val;
   }
 
+  function updateWallThickness(id, mm, label, showToast, after) {
+    const val = Math.round(Math.max(THICK_MIN, Math.min(THICK_MAX, Number(mm) || 120)));
+    const snap = global.HashinState.getSnapshot();
+    const nextDoc = JSON.parse(JSON.stringify(snap.doc));
+    const arr = nextDoc.walls || [];
+    const idx = arr.findIndex((item) => item.id === id);
+    if (idx < 0) return val;
+    arr[idx].thicknessMm = val;
+    const ok = global.HashinState.setDocument(nextDoc, { reason: 'doc' });
+    if (ok && showToast) showToast(label + ' 두께 ' + val + ' mm');
+    if (ok && typeof after === 'function') after(arr[idx]);
+    return val;
+  }
+
   function bindAll(ctx) {
     const wallDrafter = ctx.wallDrafter;
     const columnDrafter = ctx.columnDrafter;
@@ -107,9 +123,36 @@
     chips.push(wallDraftH);
     wallDraftH.sync(global.HashinStorage.loadWallHeight());
 
-    // 2. Selected wall height (#wallElevHud)
+    // 2. Selected wall height & thickness (#wallElevHud / long-press 수정)
+    let curWallH = 2400;
+    let curWallT = 120;
+    const wallSelBtn = document.getElementById('wallSelHeightBtn');
+    const wallSelPop = document.getElementById('wallSelHeightPopover');
+    const wallThickInput = document.getElementById('wallSelThickInput');
+
+    function formatWallBtn() {
+      return curWallH + ' · T' + curWallT;
+    }
+
+    function syncWallThick(mm) {
+      curWallT = Math.round(Number(mm) || 120);
+      if (wallSelBtn) wallSelBtn.textContent = formatWallBtn();
+      if (wallThickInput && document.activeElement !== wallThickInput) {
+        wallThickInput.value = String(curWallT);
+      }
+      if (wallSelPop) {
+        wallSelPop.querySelectorAll('.thickness-preset-btn[data-t]').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.t) === curWallT);
+        });
+      }
+    }
+
     const wallSelH = bindHeightChip({
       btnId: 'wallSelHeightBtn', popId: 'wallSelHeightPopover', inputId: 'wallSelHeightInput',
+      formatLabel: (mm) => {
+        curWallH = mm;
+        return formatWallBtn();
+      },
       onBeforeOpen: closeAll,
       onChange: (mm) => {
         const w = wallLabels ? wallLabels.getSelectedWall() : null;
@@ -122,6 +165,31 @@
       }
     });
     chips.push(wallSelH);
+
+    function commitWallThickness(mm) {
+      const w = wallLabels ? wallLabels.getSelectedWall() : null;
+      if (!w) return;
+      const applied = updateWallThickness(w.id, mm, w.code || '벽', showToast, () => {
+        if (wallLabels && global.HashinState.getSnapshot().viewMode === 'elevation') {
+          wallLabels.applyElevation();
+        }
+      });
+      syncWallThick(applied != null ? applied : mm);
+      wallSelH.close();
+    }
+
+    if (wallSelPop) {
+      wallSelPop.querySelectorAll('.thickness-preset-btn[data-t]').forEach((b) => {
+        b.addEventListener('click', () => commitWallThickness(Number(b.dataset.t)));
+      });
+    }
+    if (wallThickInput && global.HashinInputCad) {
+      global.HashinInputCad.bindTwoTapMmInput(wallThickInput, {
+        min: THICK_MIN,
+        max: THICK_MAX,
+        onCommit: (mm) => commitWallThickness(mm)
+      });
+    }
 
     // 3. Column draft height
     const colDraftH = bindHeightChip({
@@ -222,7 +290,7 @@
 
     function syncSelectedHUDs() {
       const w = wallLabels ? wallLabels.getSelectedWall() : null;
-      if (w) wallSelH.sync(w.heightMm || 2400);
+      if (w) { curWallT = Math.round(Number(w.thicknessMm) || 120); wallSelH.sync(w.heightMm || 2400); syncWallThick(curWallT); }
       const c = columnView ? columnView.getSelectedColumn() : null;
       if (c) colSelH.sync(c.heightMm || 2400);
       const bm = beamView ? beamView.getSelectedBeam() : null;

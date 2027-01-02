@@ -62,6 +62,7 @@
     world.scene.add(previewGroup);
 
     let activeType = 'outlet';
+    let activeStatus = 'keep';
     let lastClient = null;
 
     function isActive() {
@@ -192,7 +193,7 @@
         depthMm: p.item.depthMm,
         heightMm: p.item.heightMm,
         rotDeg: p.rotDeg,
-        status: 'keep',
+        status: activeStatus,
         memo: ''
       };
       if (p.hostWallId) {
@@ -220,6 +221,8 @@
       isActive,
       setActiveType,
       getActiveType,
+      setActiveStatus: (st) => { activeStatus = (st === 'demo' || st === 'new') ? st : 'keep'; },
+      getActiveStatus: () => activeStatus,
       handleHover,
       handleTap,
       clearPreview,

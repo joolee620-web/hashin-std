@@ -7,14 +7,15 @@
   <title>하신 스튜디오 · Hashin STD.</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./css/base.css">
-  <link rel="stylesheet" href="./css/draft_bars.css">
-  <link rel="stylesheet" href="./css/openings.css">
-  <link rel="stylesheet" href="./css/dims.css">
-  <link rel="stylesheet" href="./css/mep.css">
-  <link rel="stylesheet" href="./css/hide.css">
-  <link rel="stylesheet" href="./css/zones_layers.css?v=0.7.4">
-  <link rel="stylesheet" href="./css/temp_dims.css">
+  <link rel="stylesheet" href="./css/base.css?v=1.0.0">
+  <link rel="stylesheet" href="./css/draft_bars.css?v=1.0.0">
+  <link rel="stylesheet" href="./css/openings.css?v=1.0.0">
+  <link rel="stylesheet" href="./css/dims.css?v=1.0.0">
+  <link rel="stylesheet" href="./css/mep.css?v=1.0.0">
+  <link rel="stylesheet" href="./css/hide.css?v=1.0.0">
+  <link rel="stylesheet" href="./css/zones_layers.css?v=1.0.0">
+  <link rel="stylesheet" href="./css/meeting.css?v=1.0.0">
+  <link rel="stylesheet" href="./css/temp_dims.css?v=1.0.0">
 </head>
 <body>
   <div id="app" class="app-root" data-app-mode="measure">
@@ -24,7 +25,7 @@
       <div class="top-left-group">
         <div class="brand-badge">
           <span class="brand-mark">Hashin STD.</span>
-          <span class="brand-ver">v0.7.4</span>
+          <span class="brand-ver">v1.0.0</span>
         </div>
         <div class="mode-switcher" role="tablist" aria-label="작업 모드">
           <button type="button" class="mode-btn active" data-app-mode="measure" role="tab" aria-selected="true">실측</button>
@@ -118,7 +119,7 @@
         <button type="button" id="wallFaceBackBtn" class="elev-face-btn" data-face="back" aria-pressed="false">뒤</button>
       </div>
       <button type="button" id="wallElevJumpBtn" class="elev-action-btn" hidden>입면</button>
-      <div class="height-chip-wrap"><button type="button" id="wallSelHeightBtn" class="hud-chip-btn" aria-expanded="false" aria-controls="wallSelHeightPopover">높이 2400</button><div id="wallSelHeightPopover" class="height-popover down" hidden aria-label="선택 벽 높이"><div class="height-presets"><button type="button" class="height-preset-btn" data-h="2200">2200</button><button type="button" class="height-preset-btn" data-h="2300">2300</button><button type="button" class="height-preset-btn active" data-h="2400">2400</button><button type="button" class="height-preset-btn" data-h="2600">2600</button><button type="button" class="height-preset-btn" data-h="2800">2800</button></div><label class="height-manual-row" for="wallSelHeightInput">직접<input type="text" id="wallSelHeightInput" class="cad-inline-input height-manual-input" value="2400" aria-label="선택 벽 높이 직접 입력 (mm)"></label></div></div>
+      <div class="height-chip-wrap"><button type="button" id="wallSelHeightBtn" class="hud-chip-btn" aria-expanded="false" aria-controls="wallSelHeightPopover">2400 · T120</button><div id="wallSelHeightPopover" class="height-popover down wall-edit-popover" hidden aria-label="선택 벽 높이 및 두께"><div class="height-popover-section"><div class="height-popover-head"><span class="height-popover-label">높이</span></div><div class="height-presets"><button type="button" class="height-preset-btn" data-h="2200">2200</button><button type="button" class="height-preset-btn" data-h="2300">2300</button><button type="button" class="height-preset-btn active" data-h="2400">2400</button><button type="button" class="height-preset-btn" data-h="2600">2600</button><button type="button" class="height-preset-btn" data-h="2800">2800</button></div><label class="height-manual-row" for="wallSelHeightInput">직접<input type="text" id="wallSelHeightInput" class="cad-inline-input height-manual-input" value="2400" aria-label="선택 벽 높이 직접 입력 (mm)"></label></div><div class="height-popover-divider" aria-hidden="true"></div><div class="height-popover-section"><div class="height-popover-head"><span class="height-popover-label">두께</span></div><div class="height-presets"><button type="button" class="height-preset-btn thickness-preset-btn" data-t="100">100</button><button type="button" class="height-preset-btn thickness-preset-btn active" data-t="120">120</button><button type="button" class="height-preset-btn thickness-preset-btn" data-t="150">150</button><button type="button" class="height-preset-btn thickness-preset-btn" data-t="180">180</button><button type="button" class="height-preset-btn thickness-preset-btn" data-t="200">200</button><button type="button" class="height-preset-btn thickness-preset-btn" data-t="250">250</button></div><label class="height-manual-row" for="wallSelThickInput">직접<input type="text" id="wallSelThickInput" class="cad-inline-input height-manual-input" value="120" aria-label="선택 벽 두께 직접 입력 (mm)"></label></div></div></div>
       <button type="button" id="wallDeleteBtn" class="elev-action-btn danger" aria-label="선택 벽 삭제">삭제</button>
     </div>
     <div id="wallElevHint" class="wall-elev-hint" hidden>벽 선택 시 개별 입면</div>
@@ -330,6 +331,7 @@
           <button type="button" id="mepCloseBtn" class="wall-bar-btn wall-close-btn" aria-label="설비 도구 종료" title="설비 도구 종료">×</button>
         </div>
       </div>
+      <div id="mepDraftStatusGroup" class="mep-status-group mep-draft-status" role="group" aria-label="배치 설비 상태"><button type="button" class="mep-status-btn active" data-status="keep" aria-pressed="true">유지</button><button type="button" class="mep-status-btn" data-status="demo" aria-pressed="false">철거</button><button type="button" class="mep-status-btn" data-status="new" aria-pressed="false">신설</button></div>
       <div id="mepItemChips" class="mep-item-chips" role="group" aria-label="설비 마커 선택"></div>
     </div>
     <div id="hideContextMenu" class="hide-context-menu" hidden role="menu" aria-label="객체 빠른 제어">
@@ -390,54 +392,58 @@
   </div>
 
   <script src="./vendor/three.min.js"></script>
-  <script src="./core/schema.js"></script>
-  <script src="./core/state.js"></script>
-  <script src="./core/storage.js"></script>
-  <script src="./hardware/ble_constants.js"></script>
-  <script src="./hardware/ble_bosch.js"></script>
-  <script src="./engine/world.js"></script>
-  <script src="./engine/wall_outlines.js"></script>
-  <script src="./engine/wall_cutout.js"></script>
-  <script src="./engine/zone_pick.js?v=0.7.4"></script>
-  <script src="./engine/zones.js?v=0.7.4"></script>
-  <script src="./engine/geometry.js"></script>
-  <script src="./engine/wall_draft.js"></script>
-  <script src="./engine/wall_label_avoid.js"></script>
-  <script src="./engine/wall_labels.js"></script>
-  <script src="./engine/column_view.js"></script>
-  <script src="./engine/column_draft.js"></script>
-  <script src="./engine/beam_view.js"></script>
-  <script src="./engine/beam_draft.js"></script>
-  <script src="./engine/opening_open.js"></script>
-  <script src="./engine/opening_view.js"></script>
-  <script src="./engine/opening_draft.js"></script>
-  <script src="./engine/dim_auto.js"></script>
-  <script src="./engine/dim_snap.js"></script>
-  <script src="./engine/dim_manual.js"></script>
-  <script src="./engine/interact.js"></script>
-  <script src="./ui/input_cad.js"></script>
-  <script src="./ui/tool_rail.js"></script>
-  <script src="./ui/menu.js"></script>
-  <script src="./ui/column_ui.js"></script>
-  <script src="./ui/beam_ui.js"></script>
-  <script src="./ui/height_chip.js"></script>
-  <script src="./ui/opening_hud.js"></script>
-  <script src="./ui/opening_ui.js"></script>
-  <script src="./ui/dim_ui.js"></script>
-  <script src="./engine/mep_catalog.js"></script>
-  <script src="./engine/mep_view.js"></script>
-  <script src="./engine/mep_draft.js"></script>
-  <script src="./ui/shell.js"></script>
-  <script src="./ui/mep_ui.js"></script>
-  <script src="./engine/obj_temp_dims.js"></script>
-  <script src="./engine/wall_dividers.js"></script>
-  <script src="./engine/wall_resize.js"></script>
-  <script src="./engine/wall_temp_dims.js"></script>
-  <script src="./ui/hide_ui.js"></script>
-  <script src="./ui/wall_dim_editor.js"></script>
-  <script src="./engine/room_square.js"></script>
-  <script src="./ui/room_square_ui.js"></script>
-  <script src="./ui/zones_ui.js?v=0.7.4"></script>
-  <script src="./ui/layer_filter_ui.js?v=0.7.4"></script>
+  <script src="./core/schema.js?v=1.0.0"></script>
+  <script src="./core/state.js?v=1.0.0"></script>
+  <script src="./core/storage.js?v=1.0.0"></script>
+  <script src="./hardware/ble_constants.js?v=1.0.0"></script>
+  <script src="./hardware/ble_bosch.js?v=1.0.0"></script>
+  <script src="./engine/world.js?v=1.0.0"></script>
+  <script src="./engine/wall_outlines.js?v=1.0.0"></script>
+  <script src="./engine/wall_cutout.js?v=1.0.0"></script>
+  <script src="./engine/zone_pick.js?v=1.0.0"></script>
+  <script src="./engine/zones.js?v=1.0.0"></script>
+  <script src="./engine/sketchup_export.js?v=1.0.0"></script>
+  <script src="./engine/glb_loader.js?v=1.0.0"></script>
+  <script src="./engine/geometry.js?v=1.0.0"></script>
+  <script src="./engine/wall_draft.js?v=1.0.0"></script>
+  <script src="./engine/wall_label_avoid.js?v=1.0.0"></script>
+  <script src="./engine/wall_labels.js?v=1.0.0"></script>
+  <script src="./engine/column_view.js?v=1.0.0"></script>
+  <script src="./engine/column_draft.js?v=1.0.0"></script>
+  <script src="./engine/beam_view.js?v=1.0.0"></script>
+  <script src="./engine/beam_draft.js?v=1.0.0"></script>
+  <script src="./engine/opening_open.js?v=1.0.0"></script>
+  <script src="./engine/opening_view.js?v=1.0.0"></script>
+  <script src="./engine/opening_draft.js?v=1.0.0"></script>
+  <script src="./engine/dim_auto.js?v=1.0.0"></script>
+  <script src="./engine/dim_snap.js?v=1.0.0"></script>
+  <script src="./engine/dim_manual.js?v=1.0.0"></script>
+  <script src="./engine/interact.js?v=1.0.0"></script>
+  <script src="./ui/input_cad.js?v=1.0.0"></script>
+  <script src="./ui/tool_rail.js?v=1.0.0"></script>
+  <script src="./ui/menu.js?v=1.0.0"></script>
+  <script src="./ui/column_ui.js?v=1.0.0"></script>
+  <script src="./ui/beam_ui.js?v=1.0.0"></script>
+  <script src="./ui/height_chip.js?v=1.0.0"></script>
+  <script src="./ui/opening_hud.js?v=1.0.0"></script>
+  <script src="./ui/opening_ui.js?v=1.0.0"></script>
+  <script src="./ui/dim_ui.js?v=1.0.0"></script>
+  <script src="./engine/mep_catalog.js?v=1.0.0"></script>
+  <script src="./engine/mep_view.js?v=1.0.0"></script>
+  <script src="./engine/mep_draft.js?v=1.0.0"></script>
+  <script src="./ui/shell.js?v=1.0.0"></script>
+  <script src="./ui/mep_ui.js?v=1.0.0"></script>
+  <script src="./engine/obj_temp_dims.js?v=1.0.0"></script>
+  <script src="./engine/wall_dividers.js?v=1.0.0"></script>
+  <script src="./engine/wall_resize.js?v=1.0.0"></script>
+  <script src="./engine/wall_temp_dims.js?v=1.0.0"></script>
+  <script src="./ui/hide_ui.js?v=1.0.0"></script>
+  <script src="./ui/wall_dim_editor.js?v=1.0.0"></script>
+  <script src="./engine/room_square.js?v=1.0.0"></script>
+  <script src="./ui/room_square_ui.js?v=1.0.0"></script>
+  <script src="./ui/zones_ui.js?v=1.0.0"></script>
+  <script src="./ui/layer_filter_ui.js?v=1.0.0"></script>
+  <script src="./ui/meeting_ui.js?v=1.0.0"></script>
+  <script>window.addEventListener("load", function () { if (window.HashinMeeting && window.HashinApp && !window.HashinMeetingUI) { window.HashinMeeting.init({ world: window.HashinApp.world, showToast: window.HashinApp.showToast }); } });</script>
 </body>
 </html>

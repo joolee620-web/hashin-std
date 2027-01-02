@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.7.4';
+const CACHE_NAME = 'hashin-std-v1.0.0';
 
 const CORE_ASSETS = [
   './',

@@ -351,3 +351,15 @@ body.layer-off-codes .opening-code-badge,
 body.layer-off-codes .column-code-badge,
 body.layer-off-codes .beam-code-badge,
 body.layer-off-codes .mep-badge { display: none !important; }
+
+/* Ensure top filter strip sits cleanly above floating CAD code badges */
+.hide-filter-strip,
+.hide-mode-bar,
+#hideFilterStrip,
+#zoneStrip {
+  z-index: 20 !important;
+}
+.hide-filter-strip button,
+#zoneStrip button {
+  background: rgba(11, 15, 23, 0.90);
+}

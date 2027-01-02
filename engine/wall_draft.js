@@ -279,6 +279,23 @@
       return true;
     }
 
+    function lockOrthoDir(dir) {
+      if (!dir) return { x: 1, y: 0 };
+      const ang = Math.atan2(dir.y, dir.x);
+      const nearest = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2);
+      let diff = ang - nearest;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= (18 * Math.PI) / 180) {
+        const q = Math.round(nearest / (Math.PI / 2));
+        if (q === 0) return { x: 1, y: 0 };
+        if (q === 1 || q === -3) return { x: 0, y: 1 };
+        if (q === 2 || q === -2) return { x: -1, y: 0 };
+        return { x: 0, y: -1 };
+      }
+      return dir;
+    }
+
     function commitLengthMm(mm) {
       const length = Math.round(Number(mm));
       if (!isWallToolActive() || !startPt || !Number.isFinite(length) || length < MIN_WALL_MM) {
@@ -291,6 +308,7 @@
         const d = Math.hypot(dx, dy);
         if (d > 1) dir = { x: dx / d, y: dy / d };
       }
+      dir = lockOrthoDir(dir);
       const target = {
         x: Math.round(startPt.x + dir.x * length),
         y: Math.round(startPt.y + dir.y * length)

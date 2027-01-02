@@ -128,7 +128,9 @@
 
   function exportJsonFile(doc) {
     const res = global.HashinSchema.validateDocument(doc);
-    const payload = JSON.stringify(res.valid ? res.document : doc, null, 2);
+    const baseDoc = res.valid ? res.document : doc;
+    const outDoc = global.HashinSketchupExport ? global.HashinSketchupExport.buildExportPayload(baseDoc) : baseDoc;
+    const payload = JSON.stringify(outDoc, null, 2);
     const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');

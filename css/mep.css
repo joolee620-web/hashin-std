@@ -274,3 +274,4 @@
     bottom: calc(212px + var(--safe-bottom));
   }
 }
+.mep-draft-status { align-self: flex-start; }

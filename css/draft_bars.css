@@ -168,3 +168,81 @@
 }
 
 @media (max-width: 600px) { .toast { bottom: calc(184px + var(--safe-bottom)); } }
+
+.height-popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.height-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.height-popover-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.height-popover-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 2px 0;
+}
+
+.wall-edit-popover {
+  min-width: 268px;
+  max-width: calc(100vw - 24px);
+}
+
+.wall-edit-popover .height-presets {
+  flex-wrap: wrap;
+}
+
+.wall-edit-popover .height-preset-btn {
+  min-width: 38px;
+  padding: 0 6px;
+}
+
+@media (max-width: 600px) {
+  #wallElevHud .height-chip-wrap {
+    position: static;
+  }
+  .wall-edit-popover {
+    left: 50%;
+    right: auto;
+    top: calc(100% + 8px);
+    transform: translateX(-50%);
+    width: min(300px, calc(100vw - 24px));
+    min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  #wallElevHud {
+    max-width: calc(100vw - 12px);
+    overflow: visible;
+    gap: 3px;
+    padding: 0 5px 0 7px;
+  }
+  #wallElevHud .elev-face-btn {
+    max-width: 68px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  #wallElevHud .elev-action-btn {
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  #wallElevHud .hud-chip-btn {
+    padding: 0 5px;
+    font-size: 10px;
+  }
+}

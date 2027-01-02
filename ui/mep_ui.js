@@ -26,6 +26,7 @@
     const selCode = document.getElementById('mepSelCode');
     const selMeta = document.getElementById('mepSelMeta');
     const statusGroup = document.getElementById('mepStatusGroup');
+    const draftStatusGroup = document.getElementById('mepDraftStatusGroup');
     const zBtn = document.getElementById('mepSelZBtn');
     const zPop = document.getElementById('mepSelZPop');
     const zInput = document.getElementById('mepSelZInput');
@@ -164,6 +165,20 @@
         mepDrafter.clearPreview();
         global.HashinState.setActiveTool('select');
         showToast('선택 도구 활성');
+      });
+    }
+    if (draftStatusGroup) {
+      draftStatusGroup.querySelectorAll('.mep-status-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          const st = b.dataset.status;
+          if (mepDrafter.setActiveStatus) mepDrafter.setActiveStatus(st);
+          draftStatusGroup.querySelectorAll('.mep-status-btn').forEach((x) => {
+            const on = x.dataset.status === st;
+            x.classList.toggle('active', on);
+            x.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          showToast('배치 설비 상태: ' + cat.getStatusMeta(st).label);
+        });
       });
     }
     if (statusGroup) {
