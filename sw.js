@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v0.7.3';
+const CACHE_NAME = 'hashin-std-v0.7.4';
 
 const CORE_ASSETS = [
   './',
@@ -68,7 +68,7 @@ const CORE_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then((cache) => cache.addAll(CORE_ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -96,7 +96,7 @@ self.addEventListener('fetch', (event) => {
   const isCodeOrStyle = /\.(?:js|mjs|css|json|webmanifest|svg)$/i.test(url.pathname);
 
   event.respondWith(
-    fetch(req)
+    fetch(req, (isNavigate || isCodeOrStyle) ? { cache: 'no-store' } : undefined)
       .then((res) => {
         if (res && res.ok && res.type === 'basic') {
           const clone = res.clone();
