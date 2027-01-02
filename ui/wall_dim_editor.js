@@ -104,9 +104,8 @@
         const insets = computeInsets
           ? computeInsets(wall, b, nextDoc.walls)
           : { leftInset: 0, rightInset: 0, clearStart: 0, clearEnd: Math.round(b.len), overallClear: Math.round(b.len) };
-        const useCenterRef = activeSeg.isClearLen === false && (k === 'left' || k === 'right');
-        const clearStart = useCenterRef ? 0 : insets.clearStart;
-        const clearEnd = useCenterRef ? Math.round(b.len) : insets.clearEnd;
+        const clearStart = insets.clearStart;
+        const clearEnd = insets.clearEnd;
 
         const ops = (nextDoc.openings || []).filter((o) => o && o.wallId === wall.id)
           .sort((a, c) => (Number(a.offsetMm) || b.len * 0.5) - (Number(c.offsetMm) || b.len * 0.5));

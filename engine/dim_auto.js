@@ -12,7 +12,7 @@
     const x2 = Number(p2.x) || 0, y2 = Number(p2.y) || 0;
     const dx = x2 - x1, dy = y2 - y1;
     const len = Math.max(1, Math.hypot(dx, dy));
-    return { x1, y1, x2, y2, ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len, len };
+    return { x1, y1, x2, y2, ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len, len, thickness: Number(w.thicknessMm) || 120, height: Number(w.heightMm) || 2400 };
   }
 
   function computeCentroid(walls) {
@@ -108,6 +108,12 @@
       });
     }
 
+    function getInsets(w, b, walls) {
+      const fn = global.HashinWallTempDims && global.HashinWallTempDims.computeWallInsets;
+      if (fn) return fn(w, b, walls);
+      return { leftInset: 0, rightInset: 0, clearStart: 0, clearEnd: Math.round(b.len), overallClear: Math.round(b.len) };
+    }
+
     function buildPlanDims(doc) {
       const walls = Array.isArray(doc.walls) ? doc.walls : [];
       const centroid = computeCentroid(walls);
@@ -115,18 +121,25 @@
         const w = walls[i];
         const b = wallBasis(w);
         if (b.len < 20) continue;
+        const insets = getInsets(w, b, walls);
+        const hasInset = insets.leftInset > 0 || insets.rightInset > 0;
+        const cStart = Math.max(0, Math.min(b.len, insets.clearStart));
+        const cEnd = Math.max(cStart + 1, Math.min(b.len, insets.clearEnd));
+        const clearLen = Math.round(insets.overallClear || (cEnd - cStart));
         const out = getOutwardNormal(w, centroid);
         const thick = Math.max(60, Number(w.thicknessMm) || 120);
         const h = Math.max(300, Number(w.heightMm) || 2400);
-        const dist = thick * 0.5 + 240;
-        const off = new THREE.Vector3(out.nx * dist, out.ny * dist, 0);
+        const offDist = thick + 220;
+        const off = new THREE.Vector3(out.nx * offDist, out.ny * offDist, 0);
+        // Anchor extension lines right on the inner face of this wall & perpendicular corner walls
+        const inShift = -thick * 0.5;
         addDim3D(
-          { x: b.x1, y: b.y1, z: h + 16 },
-          { x: b.x2, y: b.y2, z: h + 16 },
+          { x: b.x1 + b.ux * cStart + out.nx * inShift, y: b.y1 + b.uy * cStart + out.ny * inShift, z: h + 16 },
+          { x: b.x1 + b.ux * cEnd + out.nx * inShift, y: b.y1 + b.uy * cEnd + out.ny * inShift, z: h + 16 },
           off,
-          fmtMm(b.len),
+          fmtMm(clearLen),
           'auto',
-          { wallId: w.id, kind: 'wallLen', value: Math.round(b.len), title: (w.code || 'W?') + ' · 전체 길이', isClearLen: false }
+          { wallId: w.id, kind: 'wallLen', value: clearLen, title: (w.code || 'W?') + (hasInset ? ' · 내경 길이' : ' · 전체 길이'), isClearLen: hasInset }
         );
       }
     }
@@ -146,29 +159,34 @@
       const ptAt = (s, z) => ({ x: b.x1 + b.ux * s, y: b.y1 + b.uy * s, z });
 
       const wCode = selWall.code || 'W?';
-      // Overall width across top
-      addDim3D(ptAt(0, wallH), ptAt(b.len, wallH), new THREE.Vector3(0, 0, 320), fmtMm(b.len), 'auto', {
-        wallId: selWall.id, kind: 'wallLen', value: Math.round(b.len), title: wCode + ' · 전체 길이', isClearLen: false
+      const insets = getInsets(selWall, b, doc.walls || []);
+      const hasInset = insets.leftInset > 0 || insets.rightInset > 0;
+      const cStart = Math.max(0, Math.min(b.len, insets.clearStart));
+      const cEnd = Math.max(cStart + 1, Math.min(b.len, insets.clearEnd));
+      const clearLen = Math.round(insets.overallClear || (cEnd - cStart));
+      // Overall clear inner width across top (matches temp-dim 내경!)
+      addDim3D(ptAt(cStart, wallH), ptAt(cEnd, wallH), new THREE.Vector3(0, 0, 320), fmtMm(clearLen), 'auto', {
+        wallId: selWall.id, kind: 'wallLen', value: clearLen, title: wCode + (hasInset ? ' · 내경 길이' : ' · 전체 길이'), isClearLen: hasInset
       });
-      // Overall height along right edge
-      addDim3D(ptAt(b.len, 0), ptAt(b.len, wallH), new THREE.Vector3(b.ux * 320, b.uy * 320, 0), fmtMm(wallH), 'auto', {
+      // Overall height along right inner edge
+      addDim3D(ptAt(cEnd, 0), ptAt(cEnd, wallH), new THREE.Vector3(b.ux * 320, b.uy * 320, 0), fmtMm(wallH), 'auto', {
         wallId: selWall.id, kind: 'wallHeight', value: Math.round(wallH), title: wCode + ' · 벽 높이'
       });
 
-      // Chain dimensions across bottom for hosted openings
+      // Chain dimensions across bottom strictly aligned to inner clear faces (clearStart .. clearEnd)
       if (ops.length > 0) {
-        let cursor = 0;
+        let cursor = cStart;
         for (let i = 0; i < ops.length; i += 1) {
           const cur = ops[i];
           const opCode = cur.op.code || 'OP';
           if (cur.start - cursor > 5) {
             const gapMeta = i === 0
-              ? { wallId: selWall.id, kind: 'left', openingId: cur.op.id, value: Math.round(cur.start - cursor), title: wCode + ' · 좌여유 (' + opCode + ')' }
-              : { wallId: selWall.id, kind: 'gap', prevOpeningId: ops[i - 1].op.id, openingId: cur.op.id, value: Math.round(cur.start - cursor), title: wCode + ' · 사이간격' };
+              ? { wallId: selWall.id, kind: 'left', openingId: cur.op.id, value: Math.round(cur.start - cursor), title: wCode + ' · 좌여유 (' + opCode + ')', isClearLen: true }
+              : { wallId: selWall.id, kind: 'gap', prevOpeningId: ops[i - 1].op.id, openingId: cur.op.id, value: Math.round(cur.start - cursor), title: wCode + ' · 사이간격', isClearLen: true };
             addDim3D(ptAt(cursor, 0), ptAt(cur.start, 0), new THREE.Vector3(0, 0, -250), fmtMm(cur.start - cursor), 'chain', gapMeta);
           }
           addDim3D(ptAt(cur.start, 0), ptAt(cur.end, 0), new THREE.Vector3(0, 0, -250), fmtMm(cur.w), 'chain', {
-            wallId: selWall.id, kind: 'width', openingId: cur.op.id, value: Math.round(cur.w), title: opCode + ' · 폭'
+            wallId: selWall.id, kind: 'width', openingId: cur.op.id, value: Math.round(cur.w), title: opCode + ' · 폭', isClearLen: true
           });
           cursor = cur.end;
 
@@ -178,10 +196,10 @@
           const cp = ptAt(cur.mid, cur.sill + cur.h * 0.5);
           items.push({ x: cp.x, y: cp.y, z: cp.z, text: calloutText, cls: 'callout' });
         }
-        if (b.len - cursor > 5) {
+        if (cEnd - cursor > 5) {
           const lastOp = ops[ops.length - 1].op;
-          addDim3D(ptAt(cursor, 0), ptAt(b.len, 0), new THREE.Vector3(0, 0, -250), fmtMm(b.len - cursor), 'chain', {
-            wallId: selWall.id, kind: 'right', openingId: lastOp.id, value: Math.round(b.len - cursor), title: wCode + ' · 우여유 (' + (lastOp.code || 'OP') + ')'
+          addDim3D(ptAt(cursor, 0), ptAt(cEnd, 0), new THREE.Vector3(0, 0, -250), fmtMm(cEnd - cursor), 'chain', {
+            wallId: selWall.id, kind: 'right', openingId: lastOp.id, value: Math.round(cEnd - cursor), title: wCode + ' · 우여유 (' + (lastOp.code || 'OP') + ')', isClearLen: true
           });
         }
       }

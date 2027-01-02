@@ -463,13 +463,8 @@
     }
     wallMat.dispose();
 
-    if (built.outlineVerts.length > 0) {
-      const outlineGeo = new THREE.BufferGeometry();
-      outlineGeo.setAttribute('position', new THREE.Float32BufferAttribute(built.outlineVerts, 3));
-      const outline = new THREE.LineSegments(outlineGeo, makeOutlineMaterial(THREE, false));
-      outline.name = 'wallOutlines';
-      outline.renderOrder = 2;
-      world.entityGroup.add(outline);
+    if (global.HashinWallOutlines && global.HashinWallOutlines.syncOutlines) {
+      global.HashinWallOutlines.syncOutlines(THREE, world, built.segs, makeOutlineMaterial);
     }
 
     if (showCenter) {
