@@ -246,6 +246,7 @@
       clear: clear,
       setVisible: (vis) => { if (activeGroup) { activeGroup.visible = !!vis; if (world && world.render) world.render(); } },
       hasModel: () => !!activeGroup,
+      getRootGroup: () => activeGroup,
       getInfo: () => info
     };
   }

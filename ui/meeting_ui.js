@@ -46,6 +46,10 @@
     let penColor = PEN_COLORS[0];
     let drawing = null;
     let baseImg = null;
+    let showMeasureOverlay = false;
+    let glbOnlyActive = false;
+    const savedSceneVis = new Map();
+    const glbHide = global.HashinMeetingHide ? global.HashinMeetingHide.init({ world: world, glb: glb, showToast: showToast }) : null;
 
     // File input
     const fileInput = document.createElement('input');
@@ -88,6 +92,7 @@
     bar.innerHTML =
       '<button type="button" id="meetingLoadGlbBtn" class="meeting-btn primary">GLB 불러오기</button>' +
       '<button type="button" id="meetingSnapBtn" class="meeting-btn">스냅샷 저장</button>' +
+      '<button type="button" id="meetingOverlayToggleBtn" class="meeting-btn" hidden aria-pressed="false">실측 겹침</button>' +
       '<button type="button" id="meetingMarkupBtn" class="meeting-btn">마크업</button>' +
       '<button type="button" id="meetingClearGlbBtn" class="meeting-btn danger" hidden>GLB 비우기</button>';
     document.body.appendChild(bar);
@@ -174,6 +179,29 @@
       });
     }
 
+    const overlayToggleBtn = document.getElementById('meetingOverlayToggleBtn');
+    const KEEP_IN_GLB_ONLY = { floorGrid: true, originAxes: true, originDot: true, meetingGlbRoot: true };
+
+    function setGlbOnlyScene(active) {
+      if (!world || !world.scene) return;
+      if (active && !glbOnlyActive) {
+        savedSceneVis.clear();
+        world.scene.children.forEach((obj) => {
+          if (obj.isLight || KEEP_IN_GLB_ONLY[obj.name]) return;
+          savedSceneVis.set(obj, obj.visible);
+          obj.visible = false;
+        });
+        glbOnlyActive = true;
+      } else if (!active && glbOnlyActive) {
+        savedSceneVis.forEach((wasVis, obj) => {
+          if (obj && obj.parent === world.scene) obj.visible = wasVis;
+        });
+        savedSceneVis.clear();
+        glbOnlyActive = false;
+      }
+      if (world.render) world.render();
+    }
+
     function syncVisibility() {
       const st = global.HashinState ? global.HashinState.getSnapshot() : { appMode: 'measure', doc: {} };
       const inMeeting = st.appMode === 'meeting';
@@ -182,6 +210,15 @@
       if (glb && glb.setVisible) glb.setVisible(inMeeting);
       const hasGlb = !!(glb && glb.hasModel());
       clearGlbBtn.hidden = !hasGlb;
+      if (overlayToggleBtn) {
+        overlayToggleBtn.hidden = !(inMeeting && hasGlb);
+        overlayToggleBtn.classList.toggle('active', showMeasureOverlay);
+        overlayToggleBtn.setAttribute('aria-pressed', showMeasureOverlay ? 'true' : 'false');
+      }
+      const glbOnly = inMeeting && hasGlb && !showMeasureOverlay;
+      document.body.classList.toggle('meeting-glb-only', glbOnly);
+      setGlbOnlyScene(glbOnly);
+      if (glbHide && glbHide.syncBadge) glbHide.syncBadge();
       const hasWalls = !!(st.doc && Array.isArray(st.doc.walls) && st.doc.walls.length > 0);
       emptyCard.hidden = !(inMeeting && !hasGlb && !hasWalls);
       if (inMeeting && hasGlb) {
@@ -329,8 +366,17 @@
     document.getElementById('meetingEmptyLoadBtn').addEventListener('click', triggerPick);
     document.getElementById('meetingSnapBtn').addEventListener('click', captureSnapshot);
     document.getElementById('meetingMarkupBtn').addEventListener('click', openMarkup);
+    if (overlayToggleBtn) {
+      overlayToggleBtn.addEventListener('click', () => {
+        showMeasureOverlay = !showMeasureOverlay;
+        syncVisibility();
+        showToast(showMeasureOverlay ? '실측 도면 겹침 표시' : 'GLB 단독 보기');
+      });
+    }
     clearGlbBtn.addEventListener('click', () => {
       if (glb) glb.clear();
+      if (glbHide && glbHide.clearAll) glbHide.clearAll();
+      showMeasureOverlay = false;
       syncVisibility();
       showToast('GLB 모델을 비웠습니다');
     });
@@ -340,6 +386,8 @@
       fileInput.value = '';
       if (!file || !glb) return;
       glb.loadFile(file).then((info) => {
+        if (glbHide && glbHide.clearAll) glbHide.clearAll();
+        showMeasureOverlay = false;
         syncVisibility();
         showToast('GLB 로드 완료: ' + info.name + ' (' + info.triangles + ' tris)');
       }).catch((err) => {
@@ -408,7 +456,10 @@
       captureSnapshot: captureSnapshot,
       openMarkup: openMarkup,
       getSnapshots: () => snapshots,
-      syncVisibility: syncVisibility
+      syncVisibility: syncVisibility,
+      glbHide: glbHide,
+      setShowMeasureOverlay: (v) => { showMeasureOverlay = !!v; syncVisibility(); },
+      getShowMeasureOverlay: () => showMeasureOverlay
     };
     global.HashinMeetingUI = api;
     return api;

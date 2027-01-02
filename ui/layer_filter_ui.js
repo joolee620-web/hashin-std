@@ -57,6 +57,7 @@
     if (!world || !world.scene) return;
 
     // Never touch per-object .visible flags (preserves 숨김 N state intact!)
+    if (document.body.classList.contains('meeting-glb-only')) return;
     if (world.entityGroup) world.entityGroup.visible = state.walls;
     setObjVis(world.scene, 'wallSelectionOverlay', state.walls);
     setObjVis(world.scene, 'columns', state.structure);
@@ -159,6 +160,7 @@
         applyLayers();
         world.onAfterRender(() => {
           // Re-enforce group visibility without touching per-object .visible (숨김 N)
+          if (document.body.classList.contains('meeting-glb-only')) return;
           if (world.entityGroup && world.entityGroup.visible !== state.walls) world.entityGroup.visible = state.walls;
           setObjVis(world.scene, 'wallSelectionOverlay', state.walls);
           setObjVis(world.scene, 'columns', state.structure);
