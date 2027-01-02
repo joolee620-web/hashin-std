@@ -8,10 +8,11 @@
     { key: 'openings', label: '개구부' },
     { key: 'mep', label: '설비' },
     { key: 'dims', label: '치수' },
-    { key: 'zones', label: '구역' }
+    { key: 'zones', label: '구역' },
+    { key: 'codes', label: '부재 번호' }
   ];
 
-  let state = { walls: true, structure: true, openings: true, mep: true, dims: true, zones: true };
+  let state = { walls: true, structure: true, openings: true, mep: true, dims: true, zones: true, codes: true };
   let popEl = null;
   let triggerBtn = null;
 

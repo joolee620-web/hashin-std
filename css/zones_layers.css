@@ -346,3 +346,8 @@ body.zone-picking canvas { cursor: crosshair !important; }
 .zf-custom-row .zf-btn { flex: 0 0 auto; padding: 6px 10px; }
 
 body.layer-off-zones #zonePillLayer { display: none !important; }
+body.layer-off-codes .wall-code-badge,
+body.layer-off-codes .opening-code-badge,
+body.layer-off-codes .column-code-badge,
+body.layer-off-codes .beam-code-badge,
+body.layer-off-codes .mep-badge { display: none !important; }
