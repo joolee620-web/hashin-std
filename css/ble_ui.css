@@ -1,0 +1,130 @@
+/* Bosch GLM 50-27 CG auto-record strip & diagnostics (v1.1.2) */
+.ble-diag-box {
+  margin: 4px 10px 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  font-size: 11px;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ble-diag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ble-diag-row strong {
+  color: #f8fafc;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ble-diag-hex {
+  margin-top: 2px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: #93c5fd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ble-recent-strip {
+  position: fixed;
+  z-index: 34;
+  right: calc(12px + var(--safe-right));
+  bottom: calc(52px + var(--safe-bottom));
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(11, 15, 23, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ble-recent-strip[hidden] { display: none; }
+.ble-recent-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ble-recent-badge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #bae6fd;
+  background: rgba(2, 132, 199, 0.32);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+.ble-recent-count {
+  font-size: 11px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+.ble-recent-close {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ble-recent-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ble-recent-chip {
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.75);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ble-recent-chip.is-latest {
+  color: #e0f2fe;
+  background: rgba(2, 132, 199, 0.45);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.ble-flash {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45) !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+@media (max-width: 760px) {
+  .ble-recent-strip {
+    left: calc(12px + var(--safe-left));
+    right: calc(12px + var(--safe-right));
+    max-width: none;
+    bottom: calc(108px + var(--safe-bottom));
+  }
+  .ble-recent-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

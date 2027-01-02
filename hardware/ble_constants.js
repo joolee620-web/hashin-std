@@ -24,7 +24,8 @@ function $(id) {
     classList: {
       add: function () {},
       remove: function () {},
-      toggle: function () {}
+      toggle: function () {},
+      contains: function () { return false; }
     }
   };
 }

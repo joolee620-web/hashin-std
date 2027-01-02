@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hashin-std-v1.1.1';
+const CACHE_NAME = 'hashin-std-v1.1.2';
 
 const CORE_ASSETS = [
   './',
@@ -19,6 +19,7 @@ const CORE_ASSETS = [
   './core/storage.js',
   './hardware/ble_constants.js',
   './hardware/ble_bosch.js',
+  './ui/ble_ui.js',
   './engine/world.js',
   './engine/wall_outlines.js',
   './engine/wall_cutout.js',
