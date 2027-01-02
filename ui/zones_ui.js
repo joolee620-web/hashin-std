@@ -1,10 +1,14 @@
 (function (global) {
   'use strict';
 
+  const CUSTOM_PRESETS_KEY = 'hashin_std_v1_zone_presets';
+  const MAX_CUSTOM_LEN = 12;
+
   let popEl = null;
   let triggerBtn = null;
   let editingId = null;
-  let draft = { name: '거실', floorLevelMm: 0, ceilingMm: 2300, xMm: 0, yMm: 0, note: '' };
+  let showAddPreset = false;
+  let draft = { name: '거실', floorLevelMm: 0, ceilingMm: 2300, wallIds: [], xMm: 0, yMm: 0, note: '' };
 
   function makeEl(tag, cls, text) {
     const el = document.createElement(tag);
@@ -22,15 +26,57 @@
     return (snap && snap.doc && Array.isArray(snap.doc.zones)) ? snap.doc.zones : [];
   }
 
+  function loadCustomPresets() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(CUSTOM_PRESETS_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      const builtins = new Set(global.HashinZones.ZONE_PRESETS);
+      const out = [];
+      for (let i = 0; i < arr.length; i += 1) {
+        const s = typeof arr[i] === 'string' ? arr[i].trim().slice(0, MAX_CUSTOM_LEN) : '';
+        if (s && !builtins.has(s) && out.indexOf(s) < 0) out.push(s);
+      }
+      return out;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveCustomPresets(list) {
+    try {
+      if (global.localStorage) global.localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function addCustomPreset(raw) {
+    const clean = String(raw || '').trim().slice(0, MAX_CUSTOM_LEN);
+    if (!clean) return { ok: false, reason: '이름을 입력해줘' };
+    const builtins = global.HashinZones.ZONE_PRESETS;
+    const customs = loadCustomPresets();
+    if (builtins.indexOf(clean) >= 0 || customs.indexOf(clean) >= 0) {
+      return { ok: false, reason: '이미 등록된 이름이야' };
+    }
+    customs.push(clean);
+    saveCustomPresets(customs);
+    return { ok: true, name: clean };
+  }
+
+  function removeCustomPreset(name) {
+    const customs = loadCustomPresets().filter((n) => n !== name);
+    saveCustomPresets(customs);
+  }
+
   function resetDraftFromDoc(offsetIdx) {
     const snap = global.HashinState && global.HashinState.getSnapshot();
     const ctr = global.HashinZones.computeDocCenter(snap && snap.doc);
-    const step = (offsetIdx || 0) * 600;
+    const step = (offsetIdx || 0) * 550;
     draft = {
       id: 'zon_' + Math.random().toString(36).slice(2, 8),
-      name: '거실',
-      floorLevelMm: 0,
-      ceilingMm: 2300,
+      name: draft.name || '거실',
+      floorLevelMm: Number(draft.floorLevelMm) || 0,
+      ceilingMm: Number(draft.ceilingMm) || 2300,
       wallIds: [],
       xMm: ctr.x + step,
       yMm: ctr.y,
@@ -83,24 +129,85 @@
     nameInput.addEventListener('blur', () => { nameInput.readOnly = true; draft.name = nameInput.value.trim() || '구역'; });
     nameInput.addEventListener('input', () => { draft.name = nameInput.value; });
 
+    function selectPreset(p) {
+      draft.name = p;
+      nameInput.value = p;
+      setActiveChip(presetRow, 'data-preset', p);
+    }
+
     global.HashinZones.ZONE_PRESETS.forEach((p) => {
       const b = makeEl('button', 'zf-chip' + (draft.name === p ? ' active' : ''), p);
       b.type = 'button';
       b.setAttribute('data-preset', p);
-      b.addEventListener('click', () => {
-        draft.name = p;
-        nameInput.value = p;
-        setActiveChip(presetRow, 'data-preset', p);
-      });
+      b.addEventListener('click', () => selectPreset(p));
       presetRow.appendChild(b);
     });
+
+    loadCustomPresets().forEach((p) => {
+      const wrap = makeEl('button', 'zf-chip zf-chip-custom' + (draft.name === p ? ' active' : ''));
+      wrap.type = 'button';
+      wrap.setAttribute('data-preset', p);
+      wrap.setAttribute('data-custom-preset', '1');
+      const label = makeEl('span', '', p);
+      const del = makeEl('span', 'zf-chip-del', '×');
+      del.setAttribute('role', 'button');
+      del.setAttribute('aria-label', p + ' 삭제');
+      del.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        removeCustomPreset(p);
+        toast(p + ' 프리셋 삭제됨');
+        renderPopover();
+      });
+      wrap.addEventListener('click', () => selectPreset(p));
+      wrap.appendChild(label);
+      wrap.appendChild(del);
+      presetRow.appendChild(wrap);
+    });
+
+    const addChip = makeEl('button', 'zf-chip zf-add-preset-btn', '+ 이름 추가');
+    addChip.type = 'button';
+    addChip.id = 'zoneAddPresetBtn';
+    addChip.addEventListener('click', () => {
+      showAddPreset = !showAddPreset;
+      renderPopover();
+      if (showAddPreset) {
+        const ci = document.getElementById('zoneCustomPresetInput');
+        if (ci) ci.focus();
+      }
+    });
+    presetRow.appendChild(addChip);
     popEl.appendChild(presetRow);
+
+    if (showAddPreset) {
+      const customRow = makeEl('div', 'zf-custom-row');
+      const ci = makeEl('input', 'zf-input');
+      ci.type = 'text';
+      ci.id = 'zoneCustomPresetInput';
+      ci.maxLength = MAX_CUSTOM_LEN;
+      ci.placeholder = '예: 드레스룸, 팬트리';
+      const commit = () => {
+        const res = addCustomPreset(ci.value);
+        if (!res.ok) { toast(res.reason); return; }
+        draft.name = res.name;
+        showAddPreset = false;
+        toast(res.name + ' 프리셋 추가됨');
+        renderPopover();
+      };
+      ci.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') commit(); });
+      const okBtn = makeEl('button', 'zf-btn primary', '추가');
+      okBtn.type = 'button';
+      okBtn.id = 'zoneCustomPresetAddBtn';
+      okBtn.addEventListener('click', commit);
+      customRow.appendChild(ci);
+      customRow.appendChild(okBtn);
+      popEl.appendChild(customRow);
+    }
+
     const nameWrap = makeEl('div', 'zf-row');
     nameWrap.style.marginTop = '6px';
     nameWrap.appendChild(nameInput);
     popEl.appendChild(nameWrap);
 
-    // FL 단차
     const flLabel = makeEl('div', 'zf-section-label');
     flLabel.appendChild(makeEl('span', '', 'FL 단차 (mm)'));
     const flValBadge = makeEl('span', '', global.HashinZones.formatFl(draft.floorLevelMm));
@@ -122,7 +229,6 @@
     });
     popEl.appendChild(flRow);
 
-    // 천장고 (CH)
     const chLabel = makeEl('div', 'zf-section-label');
     chLabel.appendChild(makeEl('span', '', '천장고 CH (mm)'));
     const chValBadge = makeEl('span', '', 'CH ' + Number(draft.ceilingMm).toLocaleString('en-US'));
@@ -143,7 +249,6 @@
     });
     popEl.appendChild(chRow);
 
-    // Note (readOnly on open to prevent mobile auto-keyboard)
     popEl.appendChild(makeEl('div', 'zf-section-label', '메모 (선택)'));
     const noteInput = makeEl('input', 'zf-input');
     noteInput.type = 'text';
@@ -155,6 +260,35 @@
     noteInput.addEventListener('blur', () => { noteInput.readOnly = true; draft.note = noteInput.value; });
     noteInput.addEventListener('input', () => { draft.note = noteInput.value; });
     popEl.appendChild(noteInput);
+
+    const pickRow = makeEl('div', 'zf-actions');
+    const pickBtn = makeEl('button', 'zf-btn primary', '위치 찍기 (방 안쪽 탭)');
+    pickBtn.type = 'button';
+    pickBtn.id = 'zonePickStartBtn';
+    pickBtn.addEventListener('click', () => {
+      draft.name = (nameInput.value || '').trim() || '구역';
+      draft.note = noteInput.value || '';
+      const targetDraft = Object.assign({}, draft);
+      const isEdit = Boolean(editingId);
+      if (popEl) popEl.hidden = true;
+      if (global.HashinZonePick && global.HashinZonePick.startPick) {
+        global.HashinZonePick.startPick((res) => {
+          targetDraft.xMm = res.xMm;
+          targetDraft.yMm = res.yMm;
+          targetDraft.wallIds = res.wallIds || [];
+          const saved = global.HashinZones.upsertZone(targetDraft);
+          if (saved) {
+            const suffix = res.enclosed ? (' (벽 ' + saved.wallIds.length + '개 연결)') : ' (지정 좌표)';
+            toast(global.HashinZones.formatZoneLabel(saved) + (isEdit ? ' 이동됨' : ' 배치됨') + suffix);
+            editingId = null;
+            resetDraftFromDoc(getZones().length);
+          }
+          if (triggerBtn) triggerBtn.classList.remove('active');
+        });
+      }
+    });
+    pickRow.appendChild(pickBtn);
+    popEl.appendChild(pickRow);
 
     const acts = makeEl('div', 'zf-actions');
     if (editingId) {
@@ -180,7 +314,7 @@
       acts.appendChild(newBtn);
     }
 
-    const saveBtn = makeEl('button', 'zf-btn primary', editingId ? '수정 저장' : '구역 추가');
+    const saveBtn = makeEl('button', 'zf-btn', editingId ? '수정 저장' : '중앙 추가');
     saveBtn.type = 'button';
     saveBtn.id = 'zoneSaveBtn';
     saveBtn.addEventListener('click', () => {
@@ -201,6 +335,8 @@
   function openPopover() {
     if (!popEl) return;
     if (global.HashinLayerFilterUI && global.HashinLayerFilterUI.close) global.HashinLayerFilterUI.close();
+    if (global.HashinZonePick && global.HashinZonePick.stopPick) global.HashinZonePick.stopPick();
+    showAddPreset = false;
     if (!editingId) resetDraftFromDoc(getZones().length);
     renderPopover();
     popEl.hidden = false;
@@ -221,6 +357,7 @@
   function closePopover() {
     if (popEl) popEl.hidden = true;
     if (triggerBtn) triggerBtn.classList.remove('active');
+    if (global.HashinZonePick && global.HashinZonePick.stopPick) global.HashinZonePick.stopPick();
   }
 
   function togglePopover() {
@@ -260,6 +397,7 @@
     open: openPopover,
     openForEdit,
     close: closePopover,
-    toggle: togglePopover
+    toggle: togglePopover,
+    getCustomPresets: loadCustomPresets
   };
 })(window);

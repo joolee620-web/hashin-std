@@ -138,12 +138,16 @@
         el.type = 'button';
         el.className = 'zone-tag-pill';
         el.dataset.zoneId = z.id;
-        el.addEventListener('click', (ev) => {
-          ev.stopPropagation();
+        const openEdit = () => {
           if (global.HashinZonesUI && global.HashinZonesUI.openForEdit) {
             global.HashinZonesUI.openForEdit(el.dataset.zoneId);
           }
-        });
+        };
+        if (global.HashinZonePick && global.HashinZonePick.attachPillDrag) {
+          global.HashinZonePick.attachPillDrag(el, el.dataset.zoneId, openEdit);
+        } else {
+          el.addEventListener('click', (ev) => { ev.stopPropagation(); openEdit(); });
+        }
         layer.appendChild(el);
         pillPool.set(z.id, el);
       }
