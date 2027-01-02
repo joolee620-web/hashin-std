@@ -51,7 +51,7 @@
     const dom = world.renderer && world.renderer.domElement;
     if (!cam || !dom) return null;
     const rect = dom.getBoundingClientRect();
-    const v = new global.THREE.Vector3(xMm, zMm || 0, yMm).project(cam);
+    const v = new global.THREE.Vector3(xMm, yMm, zMm || 0).project(cam);
     if (v.z > 1) return null;
     return { x: rect.left + (v.x * 0.5 + 0.5) * rect.width, y: rect.top + (-v.y * 0.5 + 0.5) * rect.height };
   }
@@ -219,8 +219,9 @@
     );
     const rc = new global.THREE.Raycaster();
     rc.setFromCamera(ndc, world.getActiveCamera());
-    if (world.wallGroup) {
-      const hits = rc.intersectObjects(world.wallGroup.children, true);
+    const group = world.entityGroup || world.wallGroup;
+    if (group) {
+      const hits = rc.intersectObjects(group.children, true);
       for (let i = 0; i < hits.length; i += 1) {
         let obj = hits[i].object;
         while (obj) {
@@ -231,8 +232,8 @@
         }
       }
     }
-    // Plan-view floor distance fallback
-    const plane = new global.THREE.Plane(new global.THREE.Vector3(0, 1, 0), 0);
+    // Plan-view floor distance fallback (Z-up: floor is Z = 0, world coords are x, y)
+    const plane = new global.THREE.Plane(new global.THREE.Vector3(0, 0, 1), 0);
     const pt = new global.THREE.Vector3();
     if (!rc.ray.intersectPlane(plane, pt)) return null;
     const snap = global.HashinState.getSnapshot();
@@ -244,8 +245,8 @@
       const dx = w.p2.x - w.p1.x, dy = w.p2.y - w.p1.y;
       const l2 = dx * dx + dy * dy;
       if (l2 < 1) continue;
-      const t = Math.max(0, Math.min(1, ((pt.x - w.p1.x) * dx + (pt.z - w.p1.y) * dy) / l2));
-      const d = Math.hypot(pt.x - (w.p1.x + t * dx), pt.z - (w.p1.y + t * dy));
+      const t = Math.max(0, Math.min(1, ((pt.x - w.p1.x) * dx + (pt.y - w.p1.y) * dy) / l2));
+      const d = Math.hypot(pt.x - (w.p1.x + t * dx), pt.y - (w.p1.y + t * dy));
       if (d < bestDist) { bestDist = d; bestId = w.id; }
     }
     return bestId;
@@ -312,6 +313,9 @@
     refWallId = null;
     targetWallId = null;
     anchorEndOverride = null;
+    if (global.HashinState && global.HashinState.setSelectedId) {
+      global.HashinState.setSelectedId(null);
+    }
     const el = ensureModal();
     el.hidden = false;
     renderPanel();
@@ -361,21 +365,63 @@
   function init() {
     injectStyles();
     ensureRailButton();
-    const vp = document.getElementById('viewport');
-    if (vp) {
-      vp.addEventListener('pointerup', (e) => {
-        if (!pickActive) return;
-        const wid = pickWallAtClient(e.clientX, e.clientY);
-        if (wid) {
-          e.stopPropagation();
-          e.preventDefault();
-          handleWallPick(wid);
-        }
-      }, true);
+    let downPt = null;
+    let suppressNextClick = false;
+    function isInsideUi(target) {
+      if (!target || !target.closest) return false;
+      return Boolean(target.closest('#roomSquareModal, #toolRail, #appMenu, .top-bar, .hud-bar, #wallDimEditor, #hideContextMenu, button'));
     }
+    function getBadgeWallId(target) {
+      if (!target || !target.closest) return null;
+      const badge = target.closest('.wall-code-badge, .wall-label-badge, [data-wall-id]');
+      return badge ? (badge.dataset.wallId || badge.getAttribute('data-wall-id') || null) : null;
+    }
+    document.addEventListener('pointerdown', (e) => {
+      if (!pickActive) { downPt = null; return; }
+      if (isInsideUi(e.target)) { downPt = null; return; }
+      downPt = { x: e.clientX, y: e.clientY, badgeWallId: getBadgeWallId(e.target) };
+    }, true);
+    document.addEventListener('pointerup', (e) => {
+      if (!pickActive) { downPt = null; return; }
+      if (isInsideUi(e.target)) { downPt = null; return; }
+      const move = downPt ? Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) : 0;
+      const badgeId = (downPt && downPt.badgeWallId) || getBadgeWallId(e.target);
+      downPt = null;
+      if (move > 10) return;
+      const wid = badgeId || pickWallAtClient(e.clientX, e.clientY);
+      if (wid) {
+        suppressNextClick = true;
+        global.setTimeout(() => { suppressNextClick = false; }, 120);
+        e.stopPropagation();
+        e.preventDefault();
+        handleWallPick(wid);
+      }
+    }, true);
+    document.addEventListener('click', (e) => {
+      if (!pickActive) return;
+      if (isInsideUi(e.target)) return;
+      if (suppressNextClick) {
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
+      const wid = getBadgeWallId(e.target) || pickWallAtClient(e.clientX, e.clientY);
+      if (wid) {
+        e.stopPropagation();
+        e.preventDefault();
+        handleWallPick(wid);
+      }
+    }, true);
     if (global.HashinState && global.HashinState.subscribe) {
       global.HashinState.subscribe((snap, reason) => {
         if (reason === 'appMode') ensureRailButton();
+        if (pickActive && reason === 'selection' && snap.selectedId) {
+          global.setTimeout(() => {
+            if (pickActive && global.HashinState.getSnapshot().selectedId) {
+              global.HashinState.setSelectedId(null);
+            }
+          }, 0);
+        }
         if (pickActive && reason === 'doc') renderPanel();
       });
     }
