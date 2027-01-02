@@ -2,7 +2,7 @@
   'use strict';
 
   const SCHEMA_VERSION = 'hashin-std/1.0';
-  const APP_VERSION = 'v0.6.18';
+  const APP_VERSION = 'v0.7.0';
 
   const OPENING_TYPES = ['door', 'sliding', 'middle_door', 'window', 'open'];
   const REF_FACES = ['inner', 'center'];
@@ -180,13 +180,8 @@
   }
 
   function normalizeZone(z) {
-    return {
-      id: z.id,
-      name: toStr(z.name, '구역'),
-      color: toStr(z.color, '#94a3b8'),
-      visible: z.visible !== false,
-      ghost: Boolean(z.ghost)
-    };
+    if (global.HashinZones && global.HashinZones.normalizeZone) return global.HashinZones.normalizeZone(z);
+    return { id: z.id, name: toStr(z.name, '구역'), floorLevelMm: toNum(z.floorLevelMm, 0), ceilingMm: toNum(z.ceilingMm, 2300), wallIds: Array.isArray(z.wallIds) ? z.wallIds.slice() : [], xMm: toNum(z.xMm, 0), yMm: toNum(z.yMm, 0), note: toStr(z.note, ''), color: toStr(z.color, '#38bdf8'), visible: z.visible !== false, ghost: Boolean(z.ghost) };
   }
 
   function normalizeWall(w) {
