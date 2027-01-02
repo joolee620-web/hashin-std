@@ -39,7 +39,7 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0f17);
     const depthFog = new THREE.Fog(0x0b0f17, 18000, 44000);
-    scene.fog = depthFog;
+    scene.fog = null;
 
     const perspCamera = new THREE.PerspectiveCamera(42, width / height, 50, 140000);
     perspCamera.up.set(0, 0, 1);
@@ -129,7 +129,7 @@
         perspCamera.updateProjectionMatrix();
         worldState.activeCamera = perspCamera;
       }
-      scene.fog = worldState.viewMode === '3d' ? depthFog : null;
+      scene.fog = null;
       syncGridPosition();
     }
 
