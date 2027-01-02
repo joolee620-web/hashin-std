@@ -210,3 +210,17 @@
   padding: 0 5px;
   font-weight: 700;
 }
+
+.dim-badge.is-editable {
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 16;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.dim-badge.is-editable:hover,
+.dim-badge.is-editable:active {
+  border-color: rgba(56, 189, 248, 0.9);
+  background: rgba(14, 116, 144, 0.42);
+  color: #f0f9ff;
+}

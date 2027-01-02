@@ -58,10 +58,7 @@
       const top = Math.max(pad, Math.min(global.innerHeight - ph - pad, Math.round(cy)));
       pop.style.left = left + 'px';
       pop.style.top = top + 'px';
-      if (input) {
-        input.focus();
-        input.select();
-      }
+      // No auto-focus on open so touch keyboards don't cover nudge chips
     }
 
     function applyEdit(rawVal) {
@@ -107,8 +104,9 @@
         const insets = computeInsets
           ? computeInsets(wall, b, nextDoc.walls)
           : { leftInset: 0, rightInset: 0, clearStart: 0, clearEnd: Math.round(b.len), overallClear: Math.round(b.len) };
-        const clearStart = insets.clearStart;
-        const clearEnd = insets.clearEnd;
+        const useCenterRef = activeSeg.isClearLen === false && (k === 'left' || k === 'right');
+        const clearStart = useCenterRef ? 0 : insets.clearStart;
+        const clearEnd = useCenterRef ? Math.round(b.len) : insets.clearEnd;
 
         const ops = (nextDoc.openings || []).filter((o) => o && o.wallId === wall.id)
           .sort((a, c) => (Number(a.offsetMm) || b.len * 0.5) - (Number(c.offsetMm) || b.len * 0.5));
@@ -125,6 +123,8 @@
           if (!global.HashinWallResize || !global.HashinWallResize.resizeWallLength) { closeEditor(); return false; }
           const res = global.HashinWallResize.resizeWallLength(nextDoc, wall.id, val, Boolean(activeSeg.isClearLen), insets, { scope: activeScope });
           if (!res.ok) { showToast(res.error || '길이를 변경할 수 없어'); return false; }
+        } else if (k === 'wallHeight') {
+          wall.heightMm = Math.max(500, val);
         } else if (k === 'left') {
           const op = ops.find((o) => o.id === activeSeg.openingId);
           if (!op) { closeEditor(); return false; }
@@ -250,7 +250,6 @@
           const cur = Number(input.value) || 0;
           const delta = Number(b.dataset.delta) || 0;
           input.value = String(Math.max(0, Math.round(cur + delta)));
-          input.focus();
         });
       });
     }
@@ -263,9 +262,26 @@
       });
     }
     document.addEventListener('pointerdown', (e) => {
-      if (pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('.temp-dim-pill')) {
+      if (pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('.temp-dim-pill') && !e.target.closest('.dim-badge.is-editable')) {
         closeEditor();
       }
+    });
+    document.addEventListener('click', (e) => {
+      const badge = e.target && e.target.closest ? e.target.closest('.dim-badge.is-editable[data-dim-kind]') : null;
+      if (!badge) return;
+      if (global.HashinRoomSquareUI && global.HashinRoomSquareUI.isPicking && global.HashinRoomSquareUI.isPicking()) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const d = badge.dataset;
+      openEditor({
+        kind: d.dimKind,
+        wallId: d.dimWallId,
+        openingId: d.dimOpeningId || undefined,
+        prevOpeningId: d.dimPrevOpeningId || undefined,
+        value: Number(d.dimVal) || 0,
+        title: d.dimTitle || '치수 수정',
+        isClearLen: d.dimClear === '1'
+      }, badge.getBoundingClientRect());
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEditor(); });
 

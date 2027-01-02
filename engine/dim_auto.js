@@ -70,7 +70,7 @@
       group.add(ln);
     }
 
-    function addDim3D(a, b, offVec, text, cls) {
+    function addDim3D(a, b, offVec, text, cls, meta) {
       const a2 = new THREE.Vector3(a.x + offVec.x, a.y + offVec.y, a.z + offVec.z);
       const b2 = new THREE.Vector3(b.x + offVec.x, b.y + offVec.y, b.z + offVec.z);
       const dir = new THREE.Vector3().subVectors(b2, a2);
@@ -103,7 +103,8 @@
         y: (a2.y + b2.y) * 0.5,
         z: (a2.z + b2.z) * 0.5,
         text,
-        cls: cls || 'auto'
+        cls: cls || 'auto',
+        meta: meta || null
       });
     }
 
@@ -124,7 +125,8 @@
           { x: b.x2, y: b.y2, z: h + 16 },
           off,
           fmtMm(b.len),
-          'auto'
+          'auto',
+          { wallId: w.id, kind: 'wallLen', value: Math.round(b.len), title: (w.code || 'W?') + ' · 전체 길이', isClearLen: false }
         );
       }
     }
@@ -143,20 +145,31 @@
 
       const ptAt = (s, z) => ({ x: b.x1 + b.ux * s, y: b.y1 + b.uy * s, z });
 
+      const wCode = selWall.code || 'W?';
       // Overall width across top
-      addDim3D(ptAt(0, wallH), ptAt(b.len, wallH), new THREE.Vector3(0, 0, 320), fmtMm(b.len), 'auto');
+      addDim3D(ptAt(0, wallH), ptAt(b.len, wallH), new THREE.Vector3(0, 0, 320), fmtMm(b.len), 'auto', {
+        wallId: selWall.id, kind: 'wallLen', value: Math.round(b.len), title: wCode + ' · 전체 길이', isClearLen: false
+      });
       // Overall height along right edge
-      addDim3D(ptAt(b.len, 0), ptAt(b.len, wallH), new THREE.Vector3(b.ux * 320, b.uy * 320, 0), fmtMm(wallH), 'auto');
+      addDim3D(ptAt(b.len, 0), ptAt(b.len, wallH), new THREE.Vector3(b.ux * 320, b.uy * 320, 0), fmtMm(wallH), 'auto', {
+        wallId: selWall.id, kind: 'wallHeight', value: Math.round(wallH), title: wCode + ' · 벽 높이'
+      });
 
       // Chain dimensions across bottom for hosted openings
       if (ops.length > 0) {
         let cursor = 0;
         for (let i = 0; i < ops.length; i += 1) {
           const cur = ops[i];
+          const opCode = cur.op.code || 'OP';
           if (cur.start - cursor > 5) {
-            addDim3D(ptAt(cursor, 0), ptAt(cur.start, 0), new THREE.Vector3(0, 0, -250), fmtMm(cur.start - cursor), 'chain');
+            const gapMeta = i === 0
+              ? { wallId: selWall.id, kind: 'left', openingId: cur.op.id, value: Math.round(cur.start - cursor), title: wCode + ' · 좌여유 (' + opCode + ')' }
+              : { wallId: selWall.id, kind: 'gap', prevOpeningId: ops[i - 1].op.id, openingId: cur.op.id, value: Math.round(cur.start - cursor), title: wCode + ' · 사이간격' };
+            addDim3D(ptAt(cursor, 0), ptAt(cur.start, 0), new THREE.Vector3(0, 0, -250), fmtMm(cur.start - cursor), 'chain', gapMeta);
           }
-          addDim3D(ptAt(cur.start, 0), ptAt(cur.end, 0), new THREE.Vector3(0, 0, -250), fmtMm(cur.w), 'chain');
+          addDim3D(ptAt(cur.start, 0), ptAt(cur.end, 0), new THREE.Vector3(0, 0, -250), fmtMm(cur.w), 'chain', {
+            wallId: selWall.id, kind: 'width', openingId: cur.op.id, value: Math.round(cur.w), title: opCode + ' · 폭'
+          });
           cursor = cur.end;
 
           const calloutText = cur.sill > 0
@@ -166,7 +179,10 @@
           items.push({ x: cp.x, y: cp.y, z: cp.z, text: calloutText, cls: 'callout' });
         }
         if (b.len - cursor > 5) {
-          addDim3D(ptAt(cursor, 0), ptAt(b.len, 0), new THREE.Vector3(0, 0, -250), fmtMm(b.len - cursor), 'chain');
+          const lastOp = ops[ops.length - 1].op;
+          addDim3D(ptAt(cursor, 0), ptAt(b.len, 0), new THREE.Vector3(0, 0, -250), fmtMm(b.len - cursor), 'chain', {
+            wallId: selWall.id, kind: 'right', openingId: lastOp.id, value: Math.round(b.len - cursor), title: wCode + ' · 우여유 (' + (lastOp.code || 'OP') + ')'
+          });
         }
       }
     }
@@ -196,7 +212,20 @@
         el.hidden = !vis;
         if (vis) {
           el.textContent = it.text;
-          el.className = 'dim-badge ' + it.cls;
+          el.className = 'dim-badge ' + it.cls + (it.meta ? ' is-editable' : '');
+          if (it.meta) {
+            el.dataset.dimWallId = it.meta.wallId || '';
+            el.dataset.dimKind = it.meta.kind || '';
+            el.dataset.dimVal = String(Math.round(Number(it.meta.value) || 0));
+            el.dataset.dimTitle = it.meta.title || '치수 수정';
+            el.dataset.dimOpeningId = it.meta.openingId || '';
+            el.dataset.dimPrevOpeningId = it.meta.prevOpeningId || '';
+            el.dataset.dimClear = it.meta.isClearLen ? '1' : '0';
+          } else {
+            delete el.dataset.dimWallId; delete el.dataset.dimKind; delete el.dataset.dimVal;
+            delete el.dataset.dimTitle; delete el.dataset.dimOpeningId; delete el.dataset.dimPrevOpeningId;
+            delete el.dataset.dimClear;
+          }
           el.style.left = Math.round(sx) + 'px';
           el.style.top = Math.round(sy) + 'px';
         }
