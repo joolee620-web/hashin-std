@@ -1,7 +1,11 @@
 (function (global) {
   'use strict';
 
-  function buildWallEdges(seg) {
+  function lerpPt(a, b, t) {
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  }
+
+  function buildWallEdges(seg, rawWalls, ops) {
     const c = seg && seg.corners;
     if (!c || !c.p1Left || !c.p2Left || !c.p1Right || !c.p2Right) return [];
     const h = Math.max(100, Number(seg.height) || 2400);
@@ -13,10 +17,22 @@
     function vert(pt) {
       verts.push(pt.x, pt.y, 0, pt.x, pt.y, h);
     }
-    // Top & bottom horizontal edges on both faces
-    edge(c.p1Left, c.p2Left, 0);
+    function bottomEdgeWithGaps(p1, p2, gaps) {
+      if (!gaps || gaps.length === 0) { edge(p1, p2, 0); return; }
+      let cur = 0;
+      for (let i = 0; i < gaps.length; i += 1) {
+        if (gaps[i][0] > cur + 0.001) edge(lerpPt(p1, p2, cur), lerpPt(p1, p2, gaps[i][0]), 0);
+        cur = Math.max(cur, gaps[i][1]);
+      }
+      if (cur < 0.999) edge(lerpPt(p1, p2, cur), p2, 0);
+    }
+    const gaps = (global.HashinWallCutout && rawWalls && ops)
+      ? global.HashinWallCutout.getBottomGaps(seg, rawWalls, ops)
+      : [];
+    // Top & bottom horizontal edges on both faces (skip threshold across sill=0 openings)
+    bottomEdgeWithGaps(c.p1Left, c.p2Left, gaps);
     edge(c.p1Left, c.p2Left, h);
-    edge(c.p1Right, c.p2Right, 0);
+    bottomEdgeWithGaps(c.p1Right, c.p2Right, gaps);
     edge(c.p1Right, c.p2Right, h);
     // End caps (top/bottom)
     edge(c.p1Left, c.p1Right, 0);
@@ -31,7 +47,7 @@
     return verts;
   }
 
-  function syncOutlines(THREE, world, segs, makeOutlineMaterial) {
+  function syncOutlines(THREE, world, segs, makeOutlineMaterial, rawWalls, ops) {
     if (!THREE || !world || !world.entityGroup) return;
     const outlineGroup = new THREE.Group();
     outlineGroup.name = 'wallOutlinesGroup';
@@ -39,7 +55,7 @@
     const list = Array.isArray(segs) ? segs : [];
     for (let i = 0; i < list.length; i += 1) {
       const s = list[i];
-      const verts = buildWallEdges(s);
+      const verts = buildWallEdges(s, rawWalls, ops);
       if (verts.length === 0) continue;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));

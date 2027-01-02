@@ -428,32 +428,25 @@
 
     const built = computeWallFootprints(walls, ceilingH);
     const wallMat = makeWallMaterial(THREE, false);
+    const ops = Array.isArray(doc.openings) ? doc.openings : [];
+    const cutApi = global.HashinWallCutout;
 
     for (let i = 0; i < built.segs.length; i += 1) {
       const s = built.segs[i];
+      const cutObj = cutApi && cutApi.buildWallWithCutouts(THREE, s, walls, ops, wallMat.clone());
+      if (cutObj) { world.entityGroup.add(cutObj); continue; }
       const c = s.corners;
       const pts = [c.p1Right];
-      if (s.p2Degree >= 2) {
-        pts.push(c.p2Right, { x: s.p2Node.x, y: s.p2Node.y }, c.p2Left);
-      } else {
-        pts.push(c.p2Right, c.p2Left);
-      }
-      if (s.p1Degree >= 2) {
-        pts.push(c.p1Left, { x: s.p1Node.x, y: s.p1Node.y });
-      } else {
-        pts.push(c.p1Left);
-      }
-
+      if (s.p2Degree >= 2) pts.push(c.p2Right, { x: s.p2Node.x, y: s.p2Node.y }, c.p2Left);
+      else pts.push(c.p2Right, c.p2Left);
+      if (s.p1Degree >= 2) pts.push(c.p1Left, { x: s.p1Node.x, y: s.p1Node.y });
+      else pts.push(c.p1Left);
       const cleaned = cleanPolygon(pts);
       if (cleaned.length < 3) continue;
-
       const shape = new THREE.Shape();
       shape.moveTo(cleaned[0].x, cleaned[0].y);
-      for (let j = 1; j < cleaned.length; j += 1) {
-        shape.lineTo(cleaned[j].x, cleaned[j].y);
-      }
+      for (let j = 1; j < cleaned.length; j += 1) shape.lineTo(cleaned[j].x, cleaned[j].y);
       shape.closePath();
-
       const geo = new THREE.ExtrudeGeometry(shape, { depth: s.height, bevelEnabled: false });
       const mesh = new THREE.Mesh(geo, wallMat.clone());
       mesh.name = 'wall_' + s.wallId;
@@ -462,9 +455,8 @@
       world.entityGroup.add(mesh);
     }
     wallMat.dispose();
-
     if (global.HashinWallOutlines && global.HashinWallOutlines.syncOutlines) {
-      global.HashinWallOutlines.syncOutlines(THREE, world, built.segs, makeOutlineMaterial);
+      global.HashinWallOutlines.syncOutlines(THREE, world, built.segs, makeOutlineMaterial, walls, ops);
     }
 
     if (showCenter) {

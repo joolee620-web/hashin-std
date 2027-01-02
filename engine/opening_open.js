@@ -53,9 +53,8 @@
   }
 
   function buildOpen3DGroup(THREE, group, op, w, h, wallThick, isSelected, isGhost) {
-    const frameDepth = wallThick + 14;
+    const frameDepth = wallThick + 4;
     const barT = Math.max(24, Math.min(45, Math.round(Math.min(w, h) * 0.05)));
-    const innerW = Math.max(40, w - barT * 2);
     const innerH = Math.max(40, h - barT);
 
     const frameMat = new THREE.MeshStandardMaterial({
@@ -86,29 +85,6 @@
       m.renderOrder = isGhost ? 1 : 6;
       group.add(m);
     }
-
-    // Subtle dark recessed passage void on both wall faces (depth-separated, zero Z-fighting)
-    const voidMat = new THREE.MeshBasicMaterial({
-      color: 0x06090f,
-      transparent: true,
-      opacity: isGhost ? 0.10 : 0.78,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -4
-    });
-    const voidGeo = new THREE.PlaneGeometry(innerW, innerH);
-    const voidY = wallThick * 0.5 + 9;
-    [-1, 1].forEach((sgn) => {
-      const pane = new THREE.Mesh(voidGeo, voidMat);
-      pane.rotation.x = Math.PI * 0.5;
-      pane.position.set(0, sgn * voidY, -barT * 0.5);
-      pane.name = 'openPassageVoid';
-      pane.userData = { type: 'opening', id: op.id };
-      pane.renderOrder = isGhost ? 2 : 7;
-      group.add(pane);
-    });
 
     const edgeColor = isSelected ? 0x38bdf8 : 0xe2e8f0;
     const edgeMat = new THREE.LineBasicMaterial({
