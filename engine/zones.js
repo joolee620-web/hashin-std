@@ -100,6 +100,22 @@
     return layerEl;
   }
 
+  function computePxPerMm(world) {
+    const rect = world && world.domElement ? world.domElement.getBoundingClientRect() : null;
+    const cam = world && world.getActiveCamera ? world.getActiveCamera() : null;
+    if (!rect || !rect.width || !cam || typeof global.THREE === 'undefined') return 0.05;
+    if (cam.isOrthographicCamera) {
+      const worldW = Math.max(1, (cam.right - cam.left) / Math.max(0.01, cam.zoom));
+      return rect.width / worldW;
+    }
+    const p0 = new global.THREE.Vector3(0, 0, 0).project(cam);
+    const p1 = new global.THREE.Vector3(1000, 0, 0).project(cam);
+    const p2 = new global.THREE.Vector3(0, 1000, 0).project(cam);
+    const d1 = Math.hypot((p1.x - p0.x) * 0.5 * rect.width, (p1.y - p0.y) * 0.5 * rect.height);
+    const d2 = Math.hypot((p2.x - p0.x) * 0.5 * rect.width, (p2.y - p0.y) * 0.5 * rect.height);
+    return Math.max(0.01, Math.max(d1, d2) / 1000);
+  }
+
   function projectZone(world, z) {
     const rect = world.domElement.getBoundingClientRect();
     const cam = world.getActiveCamera();
@@ -151,9 +167,34 @@
         layer.appendChild(el);
         pillPool.set(z.id, el);
       }
-      el.textContent = formatZoneLabel(z);
-      el.title = z.note || formatZoneLabel(z);
       const sc = projectZone(world, z);
+      const pxPerMm = computePxPerMm(world);
+      const tier = pxPerMm < 0.048 ? 'far' : (pxPerMm < 0.095 ? 'mid' : 'near');
+      const flVal = Math.round(toNum(z.floorLevelMm, 0));
+      const chVal = Math.round(toNum(z.ceilingMm, 2300));
+      const nameStr = toStr(z.name, '구역');
+      const subText = tier === 'far'
+        ? (flVal !== 0 ? formatFl(flVal) : '')
+        : (tier === 'mid'
+            ? ((flVal !== 0 ? (formatFl(flVal) + ' · ') : '') + 'CH ' + (chVal / 1000).toFixed(1) + 'm')
+            : (formatFl(flVal) + ' · CH ' + chVal.toLocaleString('en-US')));
+      let nameEl = el.querySelector('.zone-tag-name');
+      let subEl = el.querySelector('.zone-tag-sub');
+      if (!nameEl) {
+        el.textContent = '';
+        nameEl = document.createElement('span');
+        nameEl.className = 'zone-tag-name';
+        subEl = document.createElement('span');
+        subEl.className = 'zone-tag-sub';
+        el.appendChild(nameEl);
+        el.appendChild(subEl);
+      }
+      if (nameEl.textContent !== nameStr) nameEl.textContent = nameStr;
+      if (subEl.textContent !== subText) subEl.textContent = subText;
+      subEl.hidden = !subText;
+      el.dataset.zoomTier = tier;
+      el.classList.toggle('has-fl-offset', flVal !== 0);
+      el.title = z.note || formatZoneLabel(z);
       const vis = sc && sc.z >= -1 && sc.z <= 1 && sc.x >= -60 && sc.x <= global.innerWidth + 60 && sc.y >= -40 && sc.y <= global.innerHeight + 40;
       el.hidden = !vis;
       if (vis) {

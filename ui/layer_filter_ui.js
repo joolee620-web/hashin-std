@@ -7,10 +7,11 @@
     { key: 'structure', label: '기둥·보' },
     { key: 'openings', label: '개구부' },
     { key: 'mep', label: '설비' },
-    { key: 'dims', label: '치수' }
+    { key: 'dims', label: '치수' },
+    { key: 'zones', label: '구역' }
   ];
 
-  let state = { walls: true, structure: true, openings: true, mep: true, dims: true };
+  let state = { walls: true, structure: true, openings: true, mep: true, dims: true, zones: true };
   let popEl = null;
   let triggerBtn = null;
 
