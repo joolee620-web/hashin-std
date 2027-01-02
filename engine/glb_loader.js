@@ -17,6 +17,25 @@
     return bytes.buffer;
   }
 
+  function mapWrap(THREE, val) {
+    if (val === 33071) return THREE.ClampToEdgeWrapping;
+    if (val === 33648) return THREE.MirroredRepeatWrapping;
+    return THREE.RepeatWrapping; // 10497 default
+  }
+
+  function mapMagFilter(THREE, val) {
+    return val === 9728 ? THREE.NearestFilter : THREE.LinearFilter;
+  }
+
+  function mapMinFilter(THREE, val) {
+    if (val === 9728) return THREE.NearestFilter;
+    if (val === 9729) return THREE.LinearFilter;
+    if (val === 9984) return THREE.NearestMipmapNearestFilter;
+    if (val === 9985) return THREE.LinearMipmapNearestFilter;
+    if (val === 9986) return THREE.NearestMipmapLinearFilter;
+    return THREE.LinearMipmapLinearFilter; // 9987 default
+  }
+
   function readAccessor(gltf, binBuf, accessorIdx) {
     if (accessorIdx == null || !gltf.accessors || !gltf.accessors[accessorIdx]) return null;
     const acc = gltf.accessors[accessorIdx];
@@ -76,7 +95,6 @@
       if (!gltf) throw new Error('GLB JSON 청크를 찾을 수 없습니다.');
       return { gltf: gltf, binBuf: binBuf };
     }
-    // Fallback: plain .gltf JSON
     const text = new TextDecoder('utf-8').decode(new Uint8Array(buf));
     const gltf = JSON.parse(text);
     let binBuf = null;
@@ -86,23 +104,107 @@
     return { gltf: gltf, binBuf: binBuf };
   }
 
-  function buildThreeGroup(gltf, binBuf) {
+  function decodeEmbeddedImages(gltf, binBuf) {
+    const imgs = Array.isArray(gltf.images) ? gltf.images : [];
+    const objectUrls = [];
+    const promises = imgs.map((imgDef) => {
+      return new Promise((resolve) => {
+        let url = null;
+        if (imgDef.bufferView != null && gltf.bufferViews && gltf.bufferViews[imgDef.bufferView] && binBuf) {
+          const bv = gltf.bufferViews[imgDef.bufferView];
+          const slice = new Uint8Array(binBuf, bv.byteOffset || 0, bv.byteLength || 0);
+          const blob = new Blob([slice], { type: imgDef.mimeType || 'image/png' });
+          url = URL.createObjectURL(blob);
+          objectUrls.push(url);
+        } else if (typeof imgDef.uri === 'string' && imgDef.uri.startsWith('data:')) {
+          url = imgDef.uri;
+        }
+        if (!url) { resolve(null); return; }
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => resolve(null);
+        el.src = url;
+      });
+    });
+    return Promise.all(promises).then((elements) => ({ elements: elements, objectUrls: objectUrls }));
+  }
+
+  function buildThreeGroup(gltf, binBuf, decodedImages, createdTextures) {
     const THREE = global.THREE;
     const root = new THREE.Group();
     root.name = 'meetingGlbRoot';
+    const textureCache = new Map();
+
+    function getTexture(texInfo, isSRGB) {
+      if (!texInfo || texInfo.index == null) return null;
+      const tIdx = texInfo.index;
+      const key = tIdx + ':' + (isSRGB ? 's' : 'l');
+      if (textureCache.has(key)) return textureCache.get(key);
+      const tDef = gltf.textures && gltf.textures[tIdx];
+      if (!tDef || tDef.source == null) return null;
+      const imgEl = decodedImages[tDef.source];
+      if (!imgEl) return null;
+      const tex = new THREE.Texture(imgEl);
+      tex.flipY = false; // CRITICAL for glTF 2.0 UV convention
+      const samp = tDef.sampler != null && gltf.samplers ? gltf.samplers[tDef.sampler] : null;
+      if (samp) {
+        tex.wrapS = mapWrap(THREE, samp.wrapS);
+        tex.wrapT = mapWrap(THREE, samp.wrapT);
+        if (samp.magFilter != null) tex.magFilter = mapMagFilter(THREE, samp.magFilter);
+        if (samp.minFilter != null) tex.minFilter = mapMinFilter(THREE, samp.minFilter);
+      } else {
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+      }
+      if (isSRGB) {
+        if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+        else if (THREE.sRGBEncoding != null) tex.encoding = THREE.sRGBEncoding;
+      }
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      textureCache.set(key, tex);
+      createdTextures.push(tex);
+      return tex;
+    }
+
     const materials = (gltf.materials || []).map((m) => {
       const pbr = m.pbrMetallicRoughness || {};
-      const f = Array.isArray(pbr.baseColorFactor) ? pbr.baseColorFactor : [0.78, 0.84, 0.90, 1];
-      const color = new THREE.Color(f[0], f[1], f[2]);
+      const f = Array.isArray(pbr.baseColorFactor) ? pbr.baseColorFactor : [1, 1, 1, 1];
+      const hasMap = !!(pbr.baseColorTexture && pbr.baseColorTexture.index != null);
+      const baseColor = hasMap ? new THREE.Color(f[0], f[1], f[2]) : new THREE.Color(
+        Array.isArray(pbr.baseColorFactor) ? f[0] : 0.78,
+        Array.isArray(pbr.baseColorFactor) ? f[1] : 0.84,
+        Array.isArray(pbr.baseColorFactor) ? f[2] : 0.90
+      );
       const opacity = typeof f[3] === 'number' ? f[3] : 1;
-      return new THREE.MeshStandardMaterial({
-        color: color,
+      const matParams = {
+        color: baseColor,
         roughness: typeof pbr.roughnessFactor === 'number' ? pbr.roughnessFactor : 0.72,
         metalness: typeof pbr.metallicFactor === 'number' ? pbr.metallicFactor : 0.08,
         transparent: opacity < 0.99,
         opacity: opacity,
         side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide
-      });
+      };
+      const map = getTexture(pbr.baseColorTexture, true);
+      if (map) matParams.map = map;
+      const nrmMap = getTexture(m.normalTexture, false);
+      if (nrmMap) {
+        matParams.normalMap = nrmMap;
+        const sc = m.normalTexture && typeof m.normalTexture.scale === 'number' ? m.normalTexture.scale : 1;
+        matParams.normalScale = new THREE.Vector2(sc, sc);
+      }
+      const mrMap = getTexture(pbr.metallicRoughnessTexture, false);
+      if (mrMap) {
+        matParams.roughnessMap = mrMap;
+        matParams.metalnessMap = mrMap;
+      }
+      const emMap = getTexture(m.emissiveTexture, true);
+      if (emMap) {
+        matParams.emissiveMap = emMap;
+        const ef = Array.isArray(m.emissiveFactor) ? m.emissiveFactor : [1, 1, 1];
+        matParams.emissive = new THREE.Color(ef[0], ef[1], ef[2]);
+      }
+      return new THREE.MeshStandardMaterial(matParams);
     });
     const fallbackMat = new THREE.MeshStandardMaterial({
       color: 0x94a3b8, roughness: 0.72, metalness: 0.08, side: THREE.DoubleSide
@@ -126,6 +228,12 @@
           const nrm = readAccessor(gltf, binBuf, prim.attributes.NORMAL);
           if (nrm && nrm.array.length === pos.array.length) {
             geom.setAttribute('normal', new THREE.BufferAttribute(nrm.array, 3));
+          }
+        }
+        if (prim.attributes.TEXCOORD_0 != null) {
+          const uv = readAccessor(gltf, binBuf, prim.attributes.TEXCOORD_0);
+          if (uv && uv.count === pos.count) {
+            geom.setAttribute('uv', new THREE.BufferAttribute(uv.array, 2));
           }
         }
         if (prim.indices != null) {
@@ -179,7 +287,6 @@
       });
     }
 
-    // glTF uses Y-up, meters -> convert to Hashin Z-up, mm when extent looks like meters
     const box = new THREE.Box3().setFromObject(root);
     if (!box.isEmpty()) {
       const size = box.getSize(new THREE.Vector3());
@@ -190,12 +297,14 @@
       root.rotation.x = Math.PI / 2;
     }
 
-    return { group: root, meshCount: meshCount, triCount: triCount };
+    return { group: root, meshCount: meshCount, triCount: triCount, texCount: createdTextures.length };
   }
 
   function createGlbController(world) {
     let activeGroup = null;
     let info = null;
+    let activeUrls = [];
+    let activeTextures = [];
 
     function clear() {
       if (activeGroup && world && world.scene) {
@@ -208,6 +317,10 @@
           }
         });
       }
+      activeTextures.forEach((t) => { try { t.dispose(); } catch (_) {} });
+      activeTextures = [];
+      activeUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} });
+      activeUrls = [];
       activeGroup = null;
       info = null;
       if (world && world.render) world.render();
@@ -215,25 +328,32 @@
 
     function loadArrayBuffer(buf, name) {
       if (!world || world.isFallback || !global.THREE) {
-        throw new Error('3D 뷰어가 초기화되지 않았습니다.');
+        return Promise.reject(new Error('3D 뷰어가 초기화되지 않았습니다.'));
       }
-      const parsed = parseGlbBuffer(buf);
-      const built = buildThreeGroup(parsed.gltf, parsed.binBuf);
-      clear();
-      activeGroup = built.group;
-      world.scene.add(activeGroup);
-      info = {
-        name: name || 'model.glb',
-        bytes: buf.byteLength,
-        meshes: built.meshCount,
-        triangles: built.triCount,
-        loadedAt: new Date().toISOString()
-      };
-      if (world.frameObjects) {
-        try { world.frameObjects(activeGroup); } catch (_) {}
-      }
-      if (world.render) world.render();
-      return info;
+      let parsed;
+      try { parsed = parseGlbBuffer(buf); } catch (err) { return Promise.reject(err); }
+      return decodeEmbeddedImages(parsed.gltf, parsed.binBuf).then((decoded) => {
+        clear();
+        const createdTextures = [];
+        const built = buildThreeGroup(parsed.gltf, parsed.binBuf, decoded.elements, createdTextures);
+        activeGroup = built.group;
+        activeUrls = decoded.objectUrls;
+        activeTextures = createdTextures;
+        world.scene.add(activeGroup);
+        info = {
+          name: name || 'model.glb',
+          bytes: buf.byteLength,
+          meshes: built.meshCount,
+          triangles: built.triCount,
+          textures: built.texCount,
+          loadedAt: new Date().toISOString()
+        };
+        if (world.frameObjects) {
+          try { world.frameObjects(activeGroup); } catch (_) {}
+        }
+        if (world.render) world.render();
+        return info;
+      });
     }
 
     function loadFile(file) {

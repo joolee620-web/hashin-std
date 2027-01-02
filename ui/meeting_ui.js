@@ -223,7 +223,7 @@
       emptyCard.hidden = !(inMeeting && !hasGlb && !hasWalls);
       if (inMeeting && hasGlb) {
         const info = glb.getInfo();
-        modelBadge.textContent = info.name + ' · ' + info.triangles.toLocaleString('en-US') + ' tris';
+        modelBadge.textContent = info.name + ' · ' + info.triangles.toLocaleString('en-US') + ' tris' + (info.textures ? ' · ' + info.textures + ' tex' : '');
         modelBadge.hidden = false;
       } else {
         modelBadge.hidden = true;
