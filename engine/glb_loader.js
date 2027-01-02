@@ -167,7 +167,8 @@
       return tex;
     }
 
-    const materials = (gltf.materials || []).map((m) => {
+    const matMetas = [];
+    const materials = (gltf.materials || []).map((m, mIdx) => {
       const pbr = m.pbrMetallicRoughness || {};
       const f = Array.isArray(pbr.baseColorFactor) ? pbr.baseColorFactor : [1, 1, 1, 1];
       const hasMap = !!(pbr.baseColorTexture && pbr.baseColorTexture.index != null);
@@ -204,6 +205,15 @@
         const ef = Array.isArray(m.emissiveFactor) ? m.emissiveFactor : [1, 1, 1];
         matParams.emissive = new THREE.Color(ef[0], ef[1], ef[2]);
       }
+      matMetas[mIdx] = {
+        materialName: (m.name && String(m.name).trim()) || ('Material_' + mIdx),
+        hex: '#' + baseColor.getHexString().toUpperCase(),
+        roughness: Number(matParams.roughness.toFixed(2)),
+        metalness: Number(matParams.metalness.toFixed(2)),
+        hasBaseTex: !!map,
+        hasNormalTex: !!nrmMap,
+        opacity: Number(opacity.toFixed(2))
+      };
       return new THREE.MeshStandardMaterial(matParams);
     });
     const fallbackMat = new THREE.MeshStandardMaterial({
@@ -246,8 +256,14 @@
           triCount += Math.floor(pos.count / 3);
         }
         if (!geom.attributes.normal) geom.computeVertexNormals();
-        const mat = prim.material != null && materials[prim.material] ? materials[prim.material] : fallbackMat;
-        g.add(new THREE.Mesh(geom, mat));
+        const hasMat = prim.material != null && materials[prim.material];
+        const mat = hasMat ? materials[prim.material] : fallbackMat;
+        const mesh = new THREE.Mesh(geom, mat);
+        const meta = hasMat && matMetas[prim.material] ? matMetas[prim.material] : {
+          materialName: '기본 재질', hex: '#94A3B8', roughness: 0.72, metalness: 0.08, hasBaseTex: false, hasNormalTex: false, opacity: 1
+        };
+        mesh.userData.hsMatInfo = Object.assign({ nodeName: g.name }, meta);
+        g.add(mesh);
         meshCount++;
       });
       return g;
